@@ -215,7 +215,9 @@ func _pad(w: float, l: float, dy: float, kind: String) -> void:
 			_build_flag(cp)
 			# Nav waypoint AT the checkpoint so respawn resumes forward (nearest
 			# nav search would otherwise pick a waypoint before the checkpoint).
-			nav.append({"pos": cp, "kind": "normal", "ref": null})
+			# "cp": true marks it as a checkpoint waypoint (y = pad-top + 1.5,
+			# not + 0.6) so theme props skip it instead of floating above.
+			nav.append({"pos": cp, "kind": "normal", "ref": null, "cp": true})
 	nav.append({"pos": _cursor + dir * (l / 2.0) + Vector3(0, dy + 0.6, 0), "kind": kind, "ref": null})
 	# Coins sit mid-pad (away from the jump takeoff zone at the far edge) so
 	# they are collectible on foot; short/bounce pads get none.
@@ -1079,6 +1081,11 @@ func _build_theme_props() -> void:
 	rng.seed = 3000 + Game.level_index
 	for i in range(nav.size()):
 		if rng.randf() < 0.55:
+			# Checkpoint waypoints sit at pad-top + 1.5 (flag height), not
+			# + 0.6 -- the -0.6 drop below would float them 0.9 above the
+			# ground. Skip them (review R1).
+			if bool(nav[i].get("cp", false)):
+				continue
 			var p: Vector3 = nav[i]["pos"]
 			var ang := rng.randf() * TAU
 			var dist := rng.randf_range(6.0, 10.0)
@@ -1189,10 +1196,22 @@ func _build_background() -> void:
 		var dist := rng.randf_range(18.0, 38.0)
 		var h := rng.randf_range(5.0, 16.0)
 		var w := rng.randf_range(7.0, 16.0)
+		var px := p0.x + cos(ang) * dist
+		var pz := p0.z + sin(ang) * dist
+		# Keep the backdrop off the course: the run can stretch far past
+		# nav[0], so skip any rock whose footprint comes within w/2 + 6 of
+		# ANY nav pad (review R1: 3/5 non-TOMB chambers had rocks on the path).
+		var blocked := false
+		for n in nav:
+			var np: Vector3 = n["pos"]
+			if Vector2(px - np.x, pz - np.z).length() < w / 2.0 + 6.0:
+				blocked = true
+				break
+		if blocked:
+			continue
 		var c: Color = theme["stone"]
 		c = Color(c.r * 0.45, c.g * 0.45, c.b * 0.5)
-		_prop_box(p0.x + cos(ang) * dist, p0.y + h / 2.0 - 3.0, p0.z + sin(ang) * dist,
-				Vector3(w, h, w), c, 1.0)
+		_prop_box(px, p0.y + h / 2.0 - 3.0, pz, Vector3(w, h, w), c, 1.0)
 
 
 func _build_light() -> void:
