@@ -101,6 +101,11 @@ func _centered(ctrl: Control, top: float, bottom: float, half_w: float = 320.0) 
 	ctrl.offset_bottom = bottom
 
 
+## CameraRig node (null only if the scene lacks one).
+func _cam_rig() -> Node:
+	return get_parent().get_node_or_null("CameraRig")
+
+
 ## Camera view cycle button: TOP -> 6H -> 5H -> 7H (see CameraRig.view_mode).
 func _on_cam_pressed() -> void:
 	var rig := get_parent().get_node_or_null("CameraRig")
@@ -380,7 +385,10 @@ func _process(delta: float) -> void:
 
 ## Joystick touch routing (parkour-proven): disc is MOUSE_FILTER_IGNORE, the
 ## finger is tracked ANYWHERE on screen; JumpButton is real GUI so it never
-## reaches here. emulate_touch_from_mouse makes this work on desktop too.
+## reaches here. Right-half presses that miss the joystick start a camera
+## orbit drag (CameraRig.orbit_*); the first finger on the right half owns it,
+## and the joystick zone is excluded because the stick grabs first (user
+## request 2026-12-12). emulate_touch_from_mouse makes this work on desktop.
 func _unhandled_input(event: InputEvent) -> void:
 	if paused or finished:
 		return
@@ -390,13 +398,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		if touch.pressed:
 			if _joy.touch_index() == -1 and _joy.can_activate(lp):
 				_joy.press_at(lp, touch.index)
+			else:
+				var cam := _cam_rig()
+				if cam != null and cam.orbit_can_start(touch.position, get_viewport().get_visible_rect().size.x):
+					cam.orbit_press(touch.index)
 		elif touch.index == _joy.touch_index():
 			_joy.release_touch()
+		else:
+			var cam_rel := _cam_rig()
+			if cam_rel != null and touch.index == cam_rel.orbit_touch_index():
+				cam_rel.orbit_release()
 		return
 	var drag := event as InputEventScreenDrag
-	if drag != null and drag.index == _joy.touch_index():
-		var lp := _joy.get_global_transform_with_canvas().affine_inverse() * drag.position
-		_joy.drag_to(lp)
+	if drag != null:
+		if drag.index == _joy.touch_index():
+			var lp := _joy.get_global_transform_with_canvas().affine_inverse() * drag.position
+			_joy.drag_to(lp)
+		else:
+			var cam_drag := _cam_rig()
+			if cam_drag != null and drag.index == cam_drag.orbit_touch_index():
+				cam_drag.orbit_drag(drag.relative.x, drag.relative.y)
 
 
 func get_time() -> float:

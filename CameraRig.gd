@@ -31,19 +31,77 @@ const CHASE_LOOK_H := 0.9    # aim at chest/head height
 # Clock angles clockwise from 12 o'clock; the player faces -Z (12 o'clock).
 const CHASE_CLOCK_DEG := [180.0, 150.0, 210.0]  # modes 1,2,3 = 6,5,7
 
+## Manual orbit drag (user request 2026-12-12): a finger on the right half of
+## the screen orbits the camera around the player. Horizontal drag = yaw (the
+## camera turns exactly as far as the finger drags), vertical drag = pitch.
+## Angles persist after release -- no auto-recenter. cycle_view() resets them
+## (a preset view overriding manual angles is expected). HUD routes touches
+## here; joystick-zone presses never reach the orbit (HUD grabs the stick
+## first), and the first finger landing on the right half owns the orbit.
+const ORBIT_YAW_SENS := 0.28     # deg of yaw per px of horizontal drag
+const ORBIT_PITCH_SENS := 0.20   # deg of pitch per px of vertical drag
+const ORBIT_PITCH_MIN := 10.0    # final pitch floor: never dip under the ground
+const ORBIT_PITCH_MAX := 80.0    # final pitch ceiling: never flip over the top
+var orbit_yaw := 0.0             # manual yaw offset (deg), persists after release
+var orbit_pitch := 0.0           # manual pitch offset (deg), persists after release
+var _orbit_touch := -1           # touch index driving the orbit; -1 = none
+
+
+func orbit_touch_index() -> int:
+	return _orbit_touch
+
+
+## True if a press at screen point p may start an orbit: right half of the
+## screen, and no finger already owns the orbit (first finger wins).
+func orbit_can_start(p: Vector2, viewport_w: float) -> bool:
+	return _orbit_touch == -1 and p.x > viewport_w * 0.5
+
+
+func orbit_press(index: int) -> void:
+	_orbit_touch = index
+
+
+func orbit_release() -> void:
+	_orbit_touch = -1
+
+
+## One drag step. dy > 0 (finger down) lowers the camera toward the horizon;
+## the final pitch is clamped in _apply_orbit so the camera can never clip
+## the ground or flip over the top.
+func orbit_drag(dx: float, dy: float) -> void:
+	orbit_yaw += dx * ORBIT_YAW_SENS
+	orbit_pitch = clampf(orbit_pitch - dy * ORBIT_PITCH_SENS, -ORBIT_PITCH_MAX, ORBIT_PITCH_MAX)
+
+
+## Re-express a preset offset in spherical coords around the look point, add
+## the manual orbit offsets, clamp pitch, rebuild the offset vector. With no
+## manual input this is the identity, so preset framing stays bit-identical.
+func _apply_orbit(base: Vector3) -> Vector3:
+	if orbit_yaw == 0.0 and orbit_pitch == 0.0:
+		return base
+	var look_h := _view_look().y
+	var horiz := Vector2(base.x, base.z)
+	var yaw := atan2(base.x, -base.z) + deg_to_rad(orbit_yaw)
+	var dist := horiz.length()
+	var pitch := clampf(atan2(base.y - look_h, dist) + deg_to_rad(orbit_pitch), deg_to_rad(ORBIT_PITCH_MIN), deg_to_rad(ORBIT_PITCH_MAX))
+	var hd := dist * cos(pitch)
+	return Vector3(sin(yaw) * hd, look_h + dist * sin(pitch), -cos(yaw) * hd)
+
 
 func cycle_view() -> void:
 	view_mode = (view_mode + 1) % 4
+	orbit_yaw = 0.0
+	orbit_pitch = 0.0
 	snap()
 
 
 func _view_offset() -> Vector3:
 	if view_mode == 0:
-		return OFFSET
+		return _apply_orbit(OFFSET)
 	var a := deg_to_rad(CHASE_CLOCK_DEG[view_mode - 1])
 	var dir := Vector3(sin(a), 0.0, -cos(a))
 	var h := CHASE_LOOK_H + CHASE_DIST * tan(deg_to_rad(CHASE_PITCH_DEG))
-	return dir * CHASE_DIST + Vector3(0.0, h, 0.0)
+	return _apply_orbit(dir * CHASE_DIST + Vector3(0.0, h, 0.0))
 
 
 func _view_look() -> Vector3:

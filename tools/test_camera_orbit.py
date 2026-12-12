@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Static tests for the camera orbit-drag feature (user request 2026-12-12).
+
+Parses CameraRig.gd + HUD.gd and asserts the right-half-screen drag-to-orbit
+design: drag handling exists, joystick zone is excluded, pitch is clamped,
+the view-cycle button path is preserved, and angles persist after release.
+
+Usage: python tools/test_camera_orbit.py [repo_root]
+Exit code 0 = all pass, 1 = any fail.
+"""
+import re
+import sys
+from pathlib import Path
+
+
+def func_body(src: str, name: str) -> str:
+    """Return the body of `func name(...)` up to the next top-level line."""
+    m = re.search(r"^func %s\(.*?:\s*$" % re.escape(name), src, re.M)
+    if not m:
+        return ""
+    rest = src[m.end():]
+    body = []
+    for ln in rest.splitlines(keepends=True):
+        if ln.strip() == "":
+            body.append(ln)
+            continue
+        if not ln[0].isspace():
+            break
+        body.append(ln)
+    return "".join(body)
+
+
+def main() -> int:
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
+    rig = (root / "CameraRig.gd").read_text(encoding="utf-8")
+    hud = (root / "HUD.gd").read_text(encoding="utf-8")
+    results = []
+
+    def check(name, ok, detail=""):
+        results.append((name, ok, detail))
+
+    # --- CameraRig: orbit API ---
+    for fn in ("orbit_drag", "orbit_press", "orbit_release", "orbit_can_start", "orbit_touch_index"):
+        check(f"rig.func_{fn}", f"func {fn}(" in rig)
+    check("rig.orbit_touch_state", "var _orbit_touch := -1" in rig)
+
+    # --- pitch clamp ---
+    check("rig.pitch_min_const", re.search(r"^const ORBIT_PITCH_MIN", rig, re.M) is not None)
+    check("rig.pitch_max_const", re.search(r"^const ORBIT_PITCH_MAX", rig, re.M) is not None)
+    apply_body = func_body(rig, "_apply_orbit")
+    check("rig.apply_orbit_clamps",
+          "clampf(" in apply_body and "ORBIT_PITCH_MIN" in apply_body and "ORBIT_PITCH_MAX" in apply_body,
+          "no clamp in _apply_orbit")
+
+    # --- cycle_view resets orbit (preset overrides manual) ---
+    cv = func_body(rig, "cycle_view")
+    check("rig.cycle_view_resets_yaw", "orbit_yaw = 0.0" in cv)
+    check("rig.cycle_view_resets_pitch", "orbit_pitch = 0.0" in cv)
+    check("rig.cycle_view_keeps_mode", "view_mode = (view_mode + 1) % 4" in cv)
+
+    # --- preset path uses orbit ---
+    vo = func_body(rig, "_view_offset")
+    check("rig.view_offset_uses_orbit", "_apply_orbit(" in vo)
+
+    # --- no auto-recenter: _process must not touch orbit angles ---
+    proc = func_body(rig, "_process")
+    check("rig.no_auto_recenter", "orbit_yaw" not in proc and "orbit_pitch" not in proc)
+
+    # --- right-half gate + first finger wins ---
+    ocs = func_body(rig, "orbit_can_start")
+    check("rig.right_half_gate", "viewport_w * 0.5" in ocs)
+    check("rig.first_finger_wins", "_orbit_touch == -1" in ocs)
+
+    # --- HUD routing ---
+    check("hud.unhandled_input", "func _unhandled_input(" in hud)
+    ui = func_body(hud, "_unhandled_input")
+    check("hud.orbit_press_routed", "orbit_press(" in ui)
+    check("hud.orbit_drag_routed", "orbit_drag(drag.relative.x, drag.relative.y)" in ui)
+    check("hud.orbit_release_routed", "orbit_release()" in ui)
+    # joystick-first: can_activate/press_at appear before orbit routing
+    check("hud.joystick_first",
+          ui.find("_joy.can_activate(") != -1 and ui.find("orbit_can_start(") != -1
+          and ui.find("_joy.can_activate(") < ui.find("orbit_can_start("))
+    check("hud.joystick_press_first",
+          ui.find("_joy.press_at(") != -1 and ui.find("orbit_press(") != -1
+          and ui.find("_joy.press_at(") < ui.find("orbit_press("))
+    # button path preserved
+    cam_pressed = func_body(hud, "_on_cam_pressed")
+    check("hud.cam_button_preserved", "cycle_view()" in cam_pressed)
+
+    fails = 0
+    for name, ok, detail in results:
+        print(("PASS" if ok else "FAIL"), name, detail)
+        if not ok:
+            fails += 1
+    print(f"--- {len(results) - fails}/{len(results)} passed ---")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
