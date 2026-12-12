@@ -474,6 +474,14 @@ func toggle_pause() -> void:
 func show_finish(stars: int, t: float, pcoins: int, pfalls: int, best: Dictionary, is_last: bool, improved: bool) -> void:
 	finished = true
 	running = false
+	# Symmetric with toggle_pause: a finger still held on the right half when
+	# the level ends would otherwise leave _orbit_touch set (the finished:
+	# return in _input swallows the release). Harmless in practice (a new rig
+	# is built on replay, the camera key clears it too) but one line to be safe.
+	_joy.force_release()
+	var cam := _cam_rig()
+	if cam != null:
+		cam.force_release()
 	_is_last = is_last
 	msg_label_set("LEVEL CLEAR!")
 	_star_label.text = "*".repeat(stars) + "-".repeat(3 - stars)
