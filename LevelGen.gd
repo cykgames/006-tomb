@@ -1072,15 +1072,19 @@ func _shell_box(pos: Vector3, size: Vector3, mat: StandardMaterial3D) -> void:
 ## VOLCANO obsidian+lava rock. Non-collision MeshInstance3D, seeded, placed
 ## 6-10 units off the nav waypoints (outside the pads). Bot nav untouched.
 func _build_theme_props() -> void:
+	var world_name := String(theme["name"])
+	if world_name == "TOMB":
+		return  # Sealed chamber: _build_tomb_chamber already places pillars/torches.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3000 + Game.level_index
-	var world_name := String(theme["name"])
 	for i in range(nav.size()):
 		if rng.randf() < 0.55:
 			var p: Vector3 = nav[i]["pos"]
 			var ang := rng.randf() * TAU
 			var dist := rng.randf_range(6.0, 10.0)
-			_spawn_theme_prop(world_name, p.x + cos(ang) * dist, p.y, p.z + sin(ang) * dist, rng)
+			# -0.6: nav waypoint y is pad-top + 0.6 (eye height); drop props to the
+			# pad surface so they sit on the ground instead of floating (matches grass).
+			_spawn_theme_prop(world_name, p.x + cos(ang) * dist, p.y - 0.6, p.z + sin(ang) * dist, rng)
 
 
 func _spawn_theme_prop(world: String, x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
@@ -1173,6 +1177,8 @@ func _lavarock(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void
 
 ## Distant desaturated backdrop so the chamber does not visibly end at the course.
 func _build_background() -> void:
+	if String(theme["name"]) == "TOMB":
+		return  # Sealed chamber: backdrop boxes would sit outside the shell (invisible waste).
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 950 + Game.level_index
 	if nav.is_empty():
