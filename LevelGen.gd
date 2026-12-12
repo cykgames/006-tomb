@@ -113,6 +113,8 @@ func _ready() -> void:
 	_build_collision()
 	_build_chunk_meshes()
 	_build_decorations()
+	_build_theme_props()
+	_build_background()
 	_build_light()
 	kill_y = _min_top - 12.0
 
@@ -1063,6 +1065,128 @@ func _shell_box(pos: Vector3, size: Vector3, mat: StandardMaterial3D) -> void:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+## Theme-specific props so each chamber world reads distinct (not just a
+## colour swap): TOMB broken pillars+rubble, CANYON cacti+rocks, FROST ice,
+## VOLCANO obsidian+lava rock. Non-collision MeshInstance3D, seeded, placed
+## 6-10 units off the nav waypoints (outside the pads). Bot nav untouched.
+func _build_theme_props() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3000 + Game.level_index
+	var world_name := String(theme["name"])
+	for i in range(nav.size()):
+		if rng.randf() < 0.55:
+			var p: Vector3 = nav[i]["pos"]
+			var ang := rng.randf() * TAU
+			var dist := rng.randf_range(6.0, 10.0)
+			_spawn_theme_prop(world_name, p.x + cos(ang) * dist, p.y, p.z + sin(ang) * dist, rng)
+
+
+func _spawn_theme_prop(world: String, x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	match world:
+		"TOMB":
+			if rng.randf() < 0.55:
+				_pillar(x, y, z, rng)
+			else:
+				_rubble(x, y, z, rng)
+		"CANYON":
+			if rng.randf() < 0.5:
+				_cactus(x, y, z, rng)
+			else:
+				_rock(x, y, z, rng, theme["stone"])
+		"FROST":
+			_ice(x, y, z, rng)
+		"VOLCANO":
+			if rng.randf() < 0.5:
+				_obsidian(x, y, z, rng)
+			else:
+				_lavarock(x, y, z, rng)
+		_:
+			_rock(x, y, z, rng, theme["stone"])
+
+
+func _prop_box(x: float, y: float, z: float, size: Vector3, col: Color, rough := 0.9, emissive := false) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = Vector3(x, y, z)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.roughness = rough
+	if emissive:
+		mat.emission_enabled = true
+		mat.emission = col * 0.6
+	mi.material_override = mat
+	add_child(mi)
+
+
+func _pillar(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var h := rng.randf_range(1.8, 3.6)
+	var c: Color = theme["stone"]
+	_prop_box(x, y + 0.2, z, Vector3(1.1, 0.4, 1.1), c.darkened(0.1))
+	_prop_box(x, y + 0.4 + h / 2.0, z, Vector3(0.7, h, 0.7), c)
+	if rng.randf() < 0.5:
+		_prop_box(x + rng.randf_range(-1.2, 1.2), y + 0.25, z + rng.randf_range(-1.2, 1.2),
+				Vector3(0.6, 0.5, 0.6), c.darkened(0.15))
+
+
+func _rubble(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var c: Color = theme["stone"]
+	for k in range(rng.randi_range(2, 4)):
+		var s := rng.randf_range(0.4, 0.9)
+		_prop_box(x + rng.randf_range(-0.8, 0.8), y + s * 0.3, z + rng.randf_range(-0.8, 0.8),
+				Vector3(s, s * 0.6, s), c.darkened(rng.randf_range(0.0, 0.2)), 0.98)
+
+
+func _cactus(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var h := rng.randf_range(1.6, 2.6)
+	var g := Color(0.30, 0.55, 0.30)
+	_prop_box(x, y + h / 2.0, z, Vector3(0.5, h, 0.5), g)
+	_prop_box(x + 0.5, y + h * 0.6, z, Vector3(0.6, 0.35, 0.35), g)
+	_prop_box(x + 0.75, y + h * 0.6 + 0.4, z, Vector3(0.35, 0.8, 0.35), g)
+
+
+func _rock(x: float, y: float, z: float, rng: RandomNumberGenerator, col: Color) -> void:
+	var s := rng.randf_range(0.8, 1.8)
+	_prop_box(x, y + s * 0.35, z, Vector3(s, s * 0.7, s * 0.9), col.darkened(rng.randf_range(0.0, 0.15)), 0.98)
+
+
+func _ice(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var h := rng.randf_range(1.4, 2.8)
+	var c := Color(0.55, 0.80, 0.95)
+	_prop_box(x, y + h / 2.0, z, Vector3(0.5, h, 0.5), c, 0.3)
+	_prop_box(x + 0.4, y + h * 0.35, z + 0.3, Vector3(0.35, h * 0.6, 0.35), c, 0.3)
+
+
+func _obsidian(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var h := rng.randf_range(1.5, 3.0)
+	_prop_box(x, y + h / 2.0, z, Vector3(0.6, h, 0.6), Color(0.12, 0.08, 0.12), 0.4)
+
+
+func _lavarock(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var s := rng.randf_range(0.7, 1.4)
+	_prop_box(x, y + s * 0.35, z, Vector3(s, s * 0.7, s), Color(0.2, 0.12, 0.1), 0.9)
+	_prop_box(x, y + s * 0.72, z, Vector3(s * 0.6, 0.08, s * 0.6), Color(1.0, 0.45, 0.1), 0.5, true)
+
+
+## Distant desaturated backdrop so the chamber does not visibly end at the course.
+func _build_background() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 950 + Game.level_index
+	if nav.is_empty():
+		return
+	var p0: Vector3 = nav[0]["pos"]
+	for i in range(14):
+		var ang := rng.randf() * TAU
+		var dist := rng.randf_range(18.0, 38.0)
+		var h := rng.randf_range(5.0, 16.0)
+		var w := rng.randf_range(7.0, 16.0)
+		var c: Color = theme["stone"]
+		c = Color(c.r * 0.45, c.g * 0.45, c.b * 0.5)
+		_prop_box(p0.x + cos(ang) * dist, p0.y + h / 2.0 - 3.0, p0.z + sin(ang) * dist,
+				Vector3(w, h, w), c, 1.0)
 
 
 func _build_light() -> void:
