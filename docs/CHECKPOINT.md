@@ -143,3 +143,9 @@ before the headless run to see relics accumulate from 0.
   Headless autopilot: all 6 chambers finish, ALL_LEVELS_DONE, no script
   errors, 3 stars each (logs/006_headless.log).
 - BUILD_VERIFIED via Godot 4.7.2 headless.
+
+## Review-fix round (2026-12-12, commit 16acd58)
+
+- TOMB chamber skips theme props/backdrop (sealed room made them
+  duplicated/invisible); non-TOMB props drop 0.6 to sit on the surface.
+  Parameter-level fix; headless re-run pending (BUILD_UNVERIFIED).
