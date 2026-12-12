@@ -126,3 +126,20 @@ GODOT=~/tools/godot-4.7.2/Godot_v4.7.2-stable_win64_console.exe
 ```
 Fresh-progress test: delete %APPDATA%/Godot/app_userdata/TombExplorer/progress.json
 before the headless run to see relics accumulate from 0.
+
+## Scene diversification (2026-12-12)
+
+- User: "場景嚴重單調". 006 already had 4 themes + grass/cloud decor, but
+  all four worlds used the SAME generic grass+cloud props (only palette
+  differed). Added theme-specific scenery so each world reads distinct:
+  TOMB broken pillars+rubble, CANYON cacti+rocks, FROST ice, VOLCANO
+  obsidian + glowing lava rock; plus a distant desaturated backdrop.
+- Props are non-collision MeshInstance3D, seeded, placed 6-10 units off the
+  nav waypoints. Bot nav + step tables + DIRS untouched.
+- Files: LevelGen.gd (_build_theme_props/_build_background + prop helpers,
+  wired into _ready), tools/test_diversity.py. Existing test_themes.tscn
+  (theme-rotation data assertions) left intact.
+- Tests: tools/test_diversity.py 17/17 (logs/006_diversity_test.log).
+  Headless autopilot: all 6 chambers finish, ALL_LEVELS_DONE, no script
+  errors, 3 stars each (logs/006_headless.log).
+- BUILD_VERIFIED via Godot 4.7.2 headless.
