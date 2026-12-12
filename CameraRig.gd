@@ -65,6 +65,11 @@ func orbit_release() -> void:
 	_orbit_touch = -1
 
 
+## Force-release any orbit finger (called on pause, like Joystick.force_release).
+func force_release() -> void:
+	_orbit_touch = -1
+
+
 ## One drag step. dy > 0 (finger down) lowers the camera toward the horizon;
 ## the final pitch is clamped in _apply_orbit so the camera can never clip
 ## the ground or flip over the top.
@@ -80,18 +85,19 @@ func _apply_orbit(base: Vector3) -> Vector3:
 	if orbit_yaw == 0.0 and orbit_pitch == 0.0:
 		return base
 	var look_h := _view_look().y
-	var horiz := Vector2(base.x, base.z)
+	var rel := Vector3(base.x, base.y - look_h, base.z)
+	var radius := rel.length()
 	var yaw := atan2(base.x, -base.z) + deg_to_rad(orbit_yaw)
-	var dist := horiz.length()
-	var pitch := clampf(atan2(base.y - look_h, dist) + deg_to_rad(orbit_pitch), deg_to_rad(ORBIT_PITCH_MIN), deg_to_rad(ORBIT_PITCH_MAX))
-	var hd := dist * cos(pitch)
-	return Vector3(sin(yaw) * hd, look_h + dist * sin(pitch), -cos(yaw) * hd)
+	var pitch := clampf(atan2(rel.y, Vector2(base.x, base.z).length()) + deg_to_rad(orbit_pitch), deg_to_rad(ORBIT_PITCH_MIN), deg_to_rad(ORBIT_PITCH_MAX))
+	var hd := radius * cos(pitch)
+	return Vector3(sin(yaw) * hd, look_h + radius * sin(pitch), -cos(yaw) * hd)
 
 
 func cycle_view() -> void:
 	view_mode = (view_mode + 1) % 4
 	orbit_yaw = 0.0
 	orbit_pitch = 0.0
+	_orbit_touch = -1
 	snap()
 
 

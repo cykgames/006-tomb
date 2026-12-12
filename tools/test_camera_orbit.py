@@ -71,6 +71,23 @@ def main() -> int:
     check("rig.right_half_gate", "viewport_w * 0.5" in ocs)
     check("rig.first_finger_wins", "_orbit_touch == -1" in ocs)
 
+    # --- R1 fixes: true 3D radius in _apply_orbit (D1) ---
+    check("rig.apply_orbit_true_radius",
+          "radius := " in apply_body and "hd := radius * cos(pitch)" in apply_body
+          and "radius * sin(pitch)" in apply_body,
+          "_apply_orbit must rebuild with the true 3D radius, not horiz.length()")
+
+    # --- R1 fixes: force_release + pause/cycle recovery (D2) ---
+    fr = func_body(rig, "force_release")
+    check("rig.force_release_exists", "func force_release(" in rig)
+    check("rig.force_release_clears", "_orbit_touch = -1" in fr)
+    check("rig.cycle_view_clears_touch", "_orbit_touch = -1" in cv)
+
+    # --- HUD: pause must force-release the orbit finger ---
+    tp = func_body(hud, "toggle_pause")
+    check("hud.pause_releases_orbit", "force_release()" in tp and tp.count("force_release()") >= 2,
+          "toggle_pause must force-release both joystick and camera orbit")
+
     # --- HUD routing ---
     check("hud.unhandled_input", "func _unhandled_input(" in hud)
     ui = func_body(hud, "_unhandled_input")

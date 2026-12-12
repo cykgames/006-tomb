@@ -466,6 +466,9 @@ func toggle_pause() -> void:
 	running = not paused
 	if paused:
 		_joy.force_release()
+		var cam := _cam_rig()
+		if cam != null:
+			cam.force_release()
 
 
 func show_finish(stars: int, t: float, pcoins: int, pfalls: int, best: Dictionary, is_last: bool, improved: bool) -> void:
