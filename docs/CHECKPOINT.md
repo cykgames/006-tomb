@@ -177,3 +177,8 @@ before the headless run to see relics accumulate from 0.
   BUILD_VERIFIED. No autopilot harness -> gameplay-level still UNVERIFIED.
 - test_reviewfix.py 12/12 GREEN (cp-flag nav + theme-props TOMB bail-out).
 - test_camera_orbit.py 28/28 (slide-orbit no regression).
+
+
+## R2 評審修復（2026-12-13，commit e57bdc4）
+- code_2 非阻塞：show_finish() 補 force_release（orbit+joystick），與 toggle_pause
+  對稱。test_reviewfix GREEN。CameraRig 滑動環視無回歸（code_2 R2 確認）。
