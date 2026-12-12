@@ -149,3 +149,23 @@ before the headless run to see relics accumulate from 0.
 - TOMB chamber skips theme props/backdrop (sealed room made them
   duplicated/invisible); non-TOMB props drop 0.6 to sit on the surface.
   Parameter-level fix; headless re-run pending (BUILD_UNVERIFIED).
+
+## Review-fix round 2 (2026-12-12, commit 98291b4)
+
+- R1 code review HIGH x2:
+  1. _build_background ring around nav[0] only -> rocks on the course
+     path (3/5 non-TOMB chambers hit; level 5 wraps the climb route).
+     Fix: skip any rock whose footprint comes within w/2 + 6 of ANY nav
+     pad.
+  2. _build_theme_props drops props by p.y - 0.6 assuming every nav
+     waypoint is pad-top + 0.6, but checkpoint nav points are pad-top +
+     1.5 -> props floated 0.9 above the ground at checkpoints. Fix:
+     checkpoint nav append carries "cp": true; theme props skip cp nav.
+- Test-first: tools/test_reviewfix.py (6 assertions). RED 4 fails on
+  unmodified source -> GREEN 6/6. Logs:
+  D:\cykagent-artifacts\games_fun_20261212\logs\reviewfix_RED.log /
+  reviewfix_GREEN.log.
+- Regression: test_diversity.py 16/16, test_camera_orbit.py 28/28,
+  test_themes.tscn TEST_THEMES PASS.
+- BUILD_UNVERIFIED (delta): no headless autopilot harness for 006;
+  GDScript compile-verified via test_themes.tscn headless run.
