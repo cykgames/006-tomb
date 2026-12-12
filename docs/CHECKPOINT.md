@@ -169,3 +169,11 @@ before the headless run to see relics accumulate from 0.
   test_themes.tscn TEST_THEMES PASS.
 - BUILD_UNVERIFIED (delta): no headless autopilot harness for 006;
   GDScript compile-verified via test_themes.tscn headless run.
+
+## Headless theme verification (2026-12-13, commit adc17db)
+
+- test_themes.tscn headless: TEST_THEMES PASS, 4 distinct themes, all 6
+  chambers build ok (logs/006_headless_themes.log) -> level-generation level
+  BUILD_VERIFIED. No autopilot harness -> gameplay-level still UNVERIFIED.
+- test_reviewfix.py 12/12 GREEN (cp-flag nav + theme-props TOMB bail-out).
+- test_camera_orbit.py 28/28 (slide-orbit no regression).
