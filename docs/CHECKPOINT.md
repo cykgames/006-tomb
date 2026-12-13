@@ -363,3 +363,12 @@ volume_db).
 
 Repro: `Godot_v4.7.2-stable_win64_console.exe --headless --path .
 res://tools/test_music_map.tscn [-- sweep]`.
+
+## W4 收斂狀態（games_expand_20261213，2026-12-13）
+
+- **W4 全波收斂：6/6 全 PASS**（批判輪 5 PASS + 1 FAIL visual → W4FIX 修 → 審核輪 6/6）。
+- Commits：`73b7737`（W4A 30 chambers）+ `1e582c2`（W4C music）+ `4a0bb22`（W4FIX，HEAD）。tree clean，🔴 未 push。
+- W4FIX 內容：LevelGen world 欄位 1-4→0、sand 暖色+沙丘+角柱 telegraph、TREASURE 專屬主題（index 8）+金堆+宝石+暖光。
+- 驗證：30/30 CLEAR_PASS（`W4FIX_clear30.log`）、4 測試 GREEN（`W4FIX_test_*.log`）、relics 6/6、save hash 不變。
+- 票檔：`D:\cykagent-artifacts\games_expand_20261213\logs\W4_critique_*.md` / `W4_review_*.md`。
+- 非阻塞 OPEN：bot wait-point 幾何（L5/L9/L24/L26/L27 falls，bot artifact）、treasure pile y double-add latent、sand decor 穿模 by-design、LevelSelect/HUD wing 標籤 interleaved 誤標。
