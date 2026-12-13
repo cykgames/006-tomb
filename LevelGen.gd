@@ -1,12 +1,14 @@
 extends Node3D
 class_name LevelGen
-## Data-driven tomb course builder: 6 chambers rotating 4 themes — see LEVELS
-## (authoritative). A cursor walks a 4-direction path; step codes place
-## pads/hazards/mechanisms. Static terrain: one StaticBody3D + chunked
+## Data-driven tomb course builder: 30 chambers in 5 wings, 8 themes — see
+## LEVELS (authoritative). A cursor walks a 4-direction path; step codes
+## place pads/hazards/mechanisms. Static terrain: one StaticBody3D + chunked
 ## ArrayMesh (vertex colors).
 ## Tomb mechanics: climb ledges (auto-mantle), spike pits (Area3D kill),
 ## sliding blades, crumbling floors, lever/pressure-plate -> latched gates,
-## relics, treasure gate. Inherited obby codes (P/G/L/M/B/V/S/I/T) still parse.
+## relics, treasure gate. W4A mechanics: swinging scythes, poison gas vents,
+## sinking sand, rising flood water, key + locked gate, pillar elevators.
+## Inherited obby codes (P/G/L/M/B/V/S/I/T) still parse.
 ## Checkpoints: proximity + grounded only (never skip forward).
 ## The headless nav bot (Player.gd) follows level.nav built here.
 
@@ -45,29 +47,128 @@ const THEMES := [
 		"sky_top": Color(0.12, 0.04, 0.07), "sky_horizon": Color(0.65, 0.22, 0.10),
 		"sun": Color(1.0, 0.60, 0.30), "sun_rot": Vector3(-40, -20, 0),
 	},
+	{
+		"name": "CRYPT",
+		"grass": Color(0.42, 0.46, 0.40), "dirt": Color(0.22, 0.25, 0.20),
+		"stone": Color(0.48, 0.50, 0.44), "mover_col": Color(0.40, 0.55, 0.45),
+		"sky_top": Color(0.02, 0.04, 0.03), "sky_horizon": Color(0.10, 0.16, 0.12),
+		"sun": Color(0.65, 0.85, 0.70), "sun_rot": Vector3(-50, 15, 0),
+		"ambient": 0.55, "fog": 0.012,
+	},
+	{
+		"name": "OASIS",
+		"grass": Color(0.87, 0.79, 0.52), "dirt": Color(0.55, 0.44, 0.26),
+		"stone": Color(0.76, 0.68, 0.50), "mover_col": Color(0.20, 0.62, 0.62),
+		"sky_top": Color(0.30, 0.62, 0.88), "sky_horizon": Color(0.68, 0.86, 0.90),
+		"sun": Color(1.0, 0.95, 0.80), "sun_rot": Vector3(-45, -30, 0),
+		"ambient": 0.7, "fog": 0.004,
+	},
+	{
+		"name": "SKY",
+		"grass": Color(0.90, 0.92, 0.96), "dirt": Color(0.58, 0.64, 0.76),
+		"stone": Color(0.80, 0.83, 0.90), "mover_col": Color(0.50, 0.62, 0.88),
+		"sky_top": Color(0.36, 0.56, 0.92), "sky_horizon": Color(0.78, 0.87, 0.98),
+		"sun": Color(1.0, 1.0, 0.95), "sun_rot": Vector3(-70, 10, 0),
+		"ambient": 0.75, "fog": 0.003,
+	},
+	{
+		"name": "ABYSS",
+		"grass": Color(0.20, 0.16, 0.30), "dirt": Color(0.10, 0.08, 0.16),
+		"stone": Color(0.28, 0.22, 0.40), "mover_col": Color(0.55, 0.22, 0.72),
+		"sky_top": Color(0.01, 0.01, 0.04), "sky_horizon": Color(0.09, 0.04, 0.16),
+		"sun": Color(0.60, 0.40, 0.90), "sun_rot": Vector3(-65, -10, 0),
+		"ambient": 0.5, "fog": 0.014,
+	},
 ]
 
 ## Steps: P=pad(w,l,dy) G=gap(d) L=lava(d) M=mover(d) B=bounce V=vanish(n)
 ##        S=spinner(w) I=ice(w,l) T=turn(+1 right / -1 left)
 ## Tomb:  C=climb ledge(h) K=spikes(d) X=sliding blade(w) F=crumble(n)
 ##        W=lever(door_id) A=pressure plate(door_id) D=door(id,w) R=relic(id)
+## W4A:   Y=scythe(w) E=gas vent(d) N=sand(w,l) U=flood(d) J=key
+##        O=locked door(id,w) Q=pillar elevator(d)
 ## Start pad (6x6) and goal pad (6x6) are added automatically.
+## Wings: 0 THE TOMB (0-5), 1 THE CRYPT (6-11), 2 THE OASIS (12-17),
+## 3 THE SKY VAULT (18-23), 4 THE ABYSS (24-29). Relics 1-6 gate the
+## treasure finale at index 29. Original chambers 0-4 keep their indices;
+## the original TREASURE SANCTUM (old index 5) moved to 29 (save v2).
 const LEVELS := [
-	{"name": "ENTRANCE", "world": 0, "par": 45.0, "steps": [
+	# --- Wing 0: THE TOMB (original chambers 0-4 + new SUNKEN COURT) ---
+	{"name": "ENTRANCE", "world": 0, "theme": 0, "par": 45.0, "steps": [
 		["G", 1.5], ["P", 6, 8], ["C", 3.5], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
-	{"name": "BLADE HALL", "world": 1, "par": 55.0, "steps": [
+	{"name": "BLADE HALL", "world": 1, "theme": 1, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["X", 6], ["G", 3.0], ["P", 4, 6],
 		["F", 3], ["P", 4, 8], ["X", 6], ["G", 2.5], ["P", 4, 8]]},
-	{"name": "LEVER GATE", "world": 2, "par": 55.0, "steps": [
+	{"name": "LEVER GATE", "world": 2, "theme": 2, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["W", 0], ["G", 2.5], ["P", 4, 4],
 		["D", 0, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic1"], ["G", 3.0], ["P", 4, 8]]},
-	{"name": "PRESSURE PATH", "world": 3, "par": 60.0, "steps": [
+	{"name": "PRESSURE PATH", "world": 3, "theme": 3, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["A", 1], ["K", 3.0], ["P", 4, 6],
 		["D", 1, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic2"], ["G", 3.0], ["P", 4, 8]]},
-	{"name": "CRUMBLE DEPTHS", "world": 2, "par": 65.0, "steps": [
+	{"name": "CRUMBLE DEPTHS", "world": 2, "theme": 2, "par": 65.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["F", 3], ["X", 6], ["P", 4, 6],
 		["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
-	{"name": "TREASURE SANCTUM", "world": 3, "par": 70.0, "treasure": true, "steps": [
+	{"name": "SUNKEN COURT", "world": 0, "theme": 0, "par": 55.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["N", 4, 6], ["Y", 5], ["P", 4, 6],
+		["K", 3.0], ["P", 4, 8]]},
+	# --- Wing 1: THE CRYPT (scythes + gas) ---
+	{"name": "OSSUARY", "world": 1, "theme": 4, "par": 50.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["Y", 5], ["P", 4, 6], ["Y", 5], ["P", 4, 8]]},
+	{"name": "GAS HOLLOW", "world": 1, "theme": 4, "par": 55.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["E", 4], ["P", 4, 6], ["E", 4], ["P", 4, 8]]},
+	{"name": "BONE GALLERY", "world": 1, "theme": 4, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["Y", 5], ["E", 4], ["P", 4, 6],
+		["R", "relic4"], ["G", 3.0], ["P", 4, 8]]},
+	{"name": "CRYPT RUN", "world": 1, "theme": 4, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["X", 6], ["P", 4, 4], ["Y", 5], ["F", 3], ["P", 4, 6],
+		["E", 4], ["P", 4, 8]]},
+	{"name": "SILENT NAVE", "world": 1, "theme": 4, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["E", 3], ["P", 4, 4], ["E", 3], ["P", 4, 6], ["Y", 5], ["P", 4, 8]]},
+	{"name": "CATACOMB GAP", "world": 1, "theme": 4, "par": 55.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["G", 3.0], ["P", 4, 6], ["X", 6],
+		["G", 3.0], ["P", 4, 8]]},
+	# --- Wing 2: THE OASIS (sand + flood) ---
+	{"name": "PALM SHORE", "world": 2, "theme": 5, "par": 55.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["N", 4, 6], ["P", 4, 6], ["N", 4, 6], ["P", 4, 8]]},
+	{"name": "MIRAGE WELL", "world": 2, "theme": 5, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["U", 5], ["P", 4, 6], ["N", 4, 6], ["P", 4, 8]]},
+	{"name": "LOTUS MARSH", "world": 2, "theme": 5, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["U", 5], ["P", 4, 6], ["R", "relic5"],
+		["G", 3.0], ["P", 4, 8]]},
+	{"name": "SUNKEN BAZAAR", "world": 2, "theme": 5, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["N", 4, 6], ["U", 5], ["C", 3.0], ["P", 4, 8]]},
+	{"name": "DRY CANAL", "world": 2, "theme": 5, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["U", 4], ["U", 4], ["P", 4, 6], ["N", 4, 6], ["P", 4, 8]]},
+	{"name": "OASIS CROWN", "world": 2, "theme": 5, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["N", 4, 4], ["Y", 5], ["U", 5], ["P", 4, 8]]},
+	# --- Wing 3: THE SKY VAULT (pillar elevators + keys) ---
+	{"name": "CLOUD STAIR", "world": 3, "theme": 6, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["Q", 5],
+		["P", 4, 6, 2.0], ["P", 4, 8]]},
+	{"name": "WIND TERRACE", "world": 3, "theme": 6, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["C", 3.5], ["P", 4, 8]]},
+	{"name": "KEYED SANCTUM", "world": 3, "theme": 6, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["J"], ["P", 4, 6], ["O", 0, 6],
+		["R", "relic6"], ["G", 3.0], ["P", 4, 8]]},
+	{"name": "HANGING GARDENS", "world": 3, "theme": 6, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["V", 3], ["P", 4, 8]]},
+	{"name": "STORM ARCHIVE", "world": 3, "theme": 6, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["J"], ["X", 6], ["O", 0, 6], ["P", 4, 8]]},
+	{"name": "VAULT APEX", "world": 3, "theme": 6, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["Y", 5],
+		["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
+	# --- Wing 4: THE ABYSS (everything combined; treasure finale) ---
+	{"name": "DESCENT", "world": 4, "theme": 7, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["K", 3.0], ["Y", 5], ["P", 4, 6], ["E", 4], ["P", 4, 8]]},
+	{"name": "VOID BRIDGE", "world": 4, "theme": 7, "par": 60.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["G", 3.0], ["U", 5], ["P", 4, 6], ["G", 2.5], ["P", 4, 8]]},
+	{"name": "MAGMA WEB", "world": 4, "theme": 7, "par": 65.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["L", 3], ["Y", 5], ["P", 4, 6], ["L", 3], ["P", 4, 8]]},
+	{"name": "LAST GAUNTLET", "world": 4, "theme": 7, "par": 65.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["X", 6], ["E", 4], ["Y", 5], ["F", 3], ["P", 4, 8]]},
+	{"name": "ABYSS GATE", "world": 4, "theme": 7, "par": 65.0, "steps": [
+		["G", 2.5], ["P", 4, 6], ["J"], ["Q", 5], ["P", 4, 6, 2.0], ["O", 0, 6], ["P", 4, 8]]},
+	{"name": "TREASURE SANCTUM", "world": 4, "theme": 3, "par": 70.0, "treasure": true, "steps": [
 		["G", 2.5], ["P", 4, 6], ["C", 3.5], ["W", 2], ["G", 2.5], ["P", 4, 4],
 		["D", 2, 6], ["G", 2.5], ["P", 4, 10]]},
 ]
@@ -85,6 +186,12 @@ var vanish_blocks: Array = []
 var blades: Array = []       # sliding kill blades {body, center, axis, amp, period, phase}
 var crumbles: Array = []     # {body, col, mat, state, t}
 var doors: Dictionary = {}   # id -> {body, col, mat, open}
+var scythes: Array = []      # W4A swinging scythes {pivot, axis, amp, period, phase}
+var gases: Array = []        # W4A poison gas vents {area, col, mat, period, active, phase, is_on}
+var floods: Array = []       # W4A rising flood water {area, mesh, period, phase, pad_top, cx, cz}
+var pillars: Array = []      # W4A pillar elevators {body, center_y, amp, period, phase}
+var sands: Array = []        # W4A sinking sand bodies (group "sand")
+var key_taken := false       # W4A chamber key (J step) collected
 var flags: Array = []        # {pos, mat} checkpoint flag visuals
 var coin_total := 0
 var time := 0.0
@@ -96,6 +203,9 @@ var _boxes: Array = []
 var _terrain_body: StaticBody3D
 var _last_pad_w := 6.0            # width of the last placed pad (stripe sizing)
 var _pending_landing := false     # gap landing edge awaiting its pad top height
+var _last_gap := 0.0              # W4A3: distance of the most recent G step (0 after a pad);
+                                  # flood wait point backs up by this so it sits on solid
+                                  # ground even when a gap precedes the flood (VOID BRIDGE).
 var torch_lights: Array = []      # tomb torch OmniLights (flicker in _physics_process)
 
 signal finished(final_time: float)
@@ -105,7 +215,7 @@ signal relic_taken(pos: Vector3)
 
 func _ready() -> void:
 	cfg = LEVELS[clampi(Game.level_index, 0, LEVELS.size() - 1)]
-	theme = THEMES[int(cfg["world"])]
+	theme = THEMES[int(cfg["theme"])]
 	_pad(6, 6, 0, "start")
 	for step in cfg["steps"]:
 		_do_step(step)
@@ -142,6 +252,13 @@ func _do_step(s: Array) -> void:
 		"A": _plate(int(s[1]))
 		"D": _door(int(s[1]), float(s[2]))
 		"R": _relic(String(s[1]))
+		"Y": _scythe(float(s[1]))
+		"E": _gas(float(s[1]))
+		"N": _sand(float(s[1]), float(s[2]))
+		"U": _flood(float(s[1]))
+		"J": _key()
+		"O": _lockdoor(int(s[1]), float(s[2]))
+		"Q": _pillar_elevator(float(s[1]))
 
 
 ## Gap: advance the cursor and telegraph the takeoff edge with hazard
@@ -152,6 +269,7 @@ func _gap(d: float) -> void:
 	var right := DIRS[(_dir + 1) % 4]
 	_edge_stripes(_cursor - dir * 0.3 + Vector3(0, 0.05, 0), dir, right, _last_pad_w)
 	_pending_landing = true
+	_last_gap = d
 	_cursor += dir * d
 
 
@@ -229,6 +347,7 @@ func _pad(w: float, l: float, dy: float, kind: String) -> void:
 			_spawn_coin(self, _cursor + dir * (l * 0.6) + Vector3(0, dy + 0.9, 0))
 	_cursor += dir * l
 	_cursor.y = top
+	_last_gap = 0.0   # W4A3: a pad is solid ground; reset the gap-backup for wait points.
 
 
 func _lava(d: float) -> void:
@@ -267,6 +386,9 @@ func _lava(d: float) -> void:
 
 func _on_lava_entered(body: Node3D) -> void:
 	if body.is_in_group("player") and body.has_method("respawn"):
+		if OS.get_cmdline_user_args().has("lava_debug=1"):
+			var ar := get_parent() as Area3D
+			print("LAVA_TOUCH body=%s area_global=%s" % [body.position, ar.global_position if ar != null else Vector3.ZERO])
 		body.respawn()
 
 
@@ -718,6 +840,386 @@ func _on_relic_entered(body: Node3D, id: String, area: Area3D) -> void:
 		area.queue_free()
 
 
+## W4A swinging scythe: a pendulum blade sweeping side-to-side across the
+## path. The blade only moves along the right axis, so standing before the
+## sweep pad is always safe; the bot waits until scythe_safe() (blade near
+## an extreme and moving away) then crosses the center.
+func _scythe(w: float) -> void:
+	var dir := DIRS[_dir]
+	var right := DIRS[(_dir + 1) % 4]
+	var center := _cursor + dir * (w / 2.0)
+	var s := {"axis": dir, "amp": 1.0, "period": 5.5, "phase": float(scythes.size()) * 2.1}
+	scythes.append(s)
+	# Bot wait point BEFORE the sweep pad (added before _pad so it precedes
+	# the pad-center waypoint in nav order).
+	nav.append({"pos": _cursor - dir * 0.8 + Vector3(0, 0.6, 0), "kind": "scythe", "ref": s})
+	_pad(w, w, 0, "normal")
+	var pivot := AnimatableBody3D.new()
+	pivot.name = "Scythe_%d" % scythes.size()
+	pivot.sync_to_physics = true
+	pivot.position = center + Vector3(0, 3.2, 0)
+	var arm := MeshInstance3D.new()
+	var am := BoxMesh.new()
+	am.size = Vector3(0.14, 2.4, 0.14)
+	arm.mesh = am
+	arm.position = Vector3(0, -1.2, 0)
+	var amat := StandardMaterial3D.new()
+	amat.albedo_color = Color(0.35, 0.3, 0.25)
+	amat.roughness = 0.8
+	arm.material_override = amat
+	pivot.add_child(arm)
+	var blade := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.7, 0.55, 0.22)
+	blade.mesh = bm
+	blade.position = Vector3(0, -2.45, 0)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.78, 0.8, 0.84)
+	bmat.metallic = 0.75
+	bmat.roughness = 0.25
+	blade.material_override = bmat
+	pivot.add_child(blade)
+	var area := Area3D.new()
+	area.add_to_group("lava")
+	var acol := CollisionShape3D.new()
+	var ash := BoxShape3D.new()
+	ash.size = Vector3(1.9, 0.8, 0.5)
+	acol.shape = ash
+	area.add_child(acol)
+	area.position = Vector3(0, -2.45, 0)
+	area.body_entered.connect(_on_lava_entered)
+	pivot.add_child(area)
+	add_child(pivot)
+	s["pivot"] = pivot
+	_cursor += dir * w
+
+
+## Bot timing helper: true when the scythe blade is near a swing extreme and
+## moving away from the path center (center stays clear for the crossing).
+func scythe_safe(s: Dictionary) -> bool:
+	var phi := TAU * time / float(s["period"]) + float(s["phase"])
+	var off := sin(sin(phi))  # normalized blade offset, -0.84..0.84
+	return absf(off) > 0.62 and sin(phi) * cos(phi) >= 0.0
+
+
+## W4A poison gas vent: a timed kill zone over the path pad (gas on 1.6s /
+## off 3.0s). The bot waits before the pad until the gas is off with margin.
+func _gas(d: float) -> void:
+	var dir := DIRS[_dir]
+	var right := DIRS[(_dir + 1) % 4]
+	var center := _cursor + dir * (d / 2.0)
+	var g := {"period": 4.6, "active": 1.6, "phase": float(gases.size()) * 1.9, "is_on": false}
+	gases.append(g)
+	nav.append({"pos": _cursor - dir * 0.8 + Vector3(0, 0.6, 0), "kind": "gas", "ref": g})
+	_pad(4.0, d, 0, "normal")
+	var area := Area3D.new()
+	area.name = "Gas_%d" % gases.size()
+	area.add_to_group("lava")
+	area.position = center + Vector3(0, 1.3, 0)
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(
+		absf(right.x) * 4.6 + absf(dir.x) * (d - 0.4), 2.6,
+		absf(right.z) * 4.6 + absf(dir.z) * (d - 0.4))
+	col.shape = sh
+	area.add_child(col)
+	area.body_entered.connect(_on_lava_entered)
+	add_child(area)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sh.size
+	mi.mesh = bm
+	mi.position = area.position
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.45, 0.85, 0.35, 0.0)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.emission_enabled = true
+	mat.emission = Color(0.3, 0.7, 0.2)
+	mat.roughness = 0.9
+	mi.material_override = mat
+	add_child(mi)
+	g["area"] = area
+	g["col"] = col
+	g["mat"] = mat
+	# Vent grates at both ends (visual telegraph).
+	for e in [-1.0, 1.0]:
+		var grate := MeshInstance3D.new()
+		var gm := BoxMesh.new()
+		gm.size = Vector3(1.2, 0.12, 1.2)
+		grate.mesh = gm
+		grate.position = _cursor + dir * (0.3 if e < 0.0 else d - 0.3) + Vector3(0, 0.06, 0)
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(0.2, 0.25, 0.2)
+		gmat.metallic = 0.5
+		gmat.roughness = 0.5
+		grate.material_override = gmat
+		add_child(grate)
+	_cursor += dir * d
+
+
+## Bot timing helper: true when the gas is off with enough margin to cross.
+func gas_safe(g: Dictionary) -> bool:
+	if g["is_on"]:
+		return false
+	var t := fmod(time + float(g["phase"]), float(g["period"]))
+	return float(g["period"]) - t > 1.2
+
+
+## W4A sinking sand: a slow pad that sinks the player who lingers on it.
+## Keep moving! (Player.gd applies the slow + sink; sinking fully respawns.)
+func _sand(w: float, l: float) -> void:
+	var dir := DIRS[_dir]
+	var right := DIRS[(_dir + 1) % 4]
+	var center := _cursor + dir * (l / 2.0)
+	var size := Vector3(
+		absf(right.x) * w + absf(dir.x) * l, THICK,
+		absf(right.z) * w + absf(dir.z) * l)
+	var body := StaticBody3D.new()
+	body.name = "Sand_%d" % sands.size()
+	body.add_to_group("sand")
+	body.position = center + Vector3(0, -THICK / 2.0, 0)
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = size
+	col.shape = sh
+	body.add_child(col)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = body.position
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(theme["grass"]).darkened(0.18)
+	mat.roughness = 1.0
+	mi.material_override = mat
+	body.add_child(mi)
+	add_child(body)
+	sands.append(body)
+	nav.append({"pos": center + Vector3(0, 0.6, 0), "kind": "sand", "ref": null})
+	_cursor += dir * l
+
+
+## W4A rising flood: a pad under a water level that rises and falls. Cross
+## while the water recedes (flood_safe); standing in high water respawns.
+func _flood(d: float) -> void:
+	var dir := DIRS[_dir]
+	var right := DIRS[(_dir + 1) % 4]
+	var center := _cursor + dir * (d / 2.0)
+	var pad_top := _cursor.y
+	var f := {"period": 7.0, "phase": float(floods.size()) * 2.6, "pad_top": pad_top,
+		"cx": center.x, "cz": center.z}
+	floods.append(f)
+	# W4A3: wait point sits 0.8 before the flood pad, backed up further by any
+	# gap that precedes the flood (_last_gap) so it lands on solid ground. Without
+	# this a gap-before-flood (VOID BRIDGE) put the wait point inside the gap, the
+	# bot could never wait for the water, and it jumped in at a random phase.
+	nav.append({"pos": _cursor - dir * (0.8 + _last_gap) + Vector3(0, 0.6, 0), "kind": "flood", "ref": f})
+	_pad(4.0, d, 0, "normal")
+	var wsize := Vector3(
+		absf(right.x) * 10.0 + absf(dir.x) * d, 2.4,
+		absf(right.z) * 10.0 + absf(dir.z) * d)
+	var area := Area3D.new()
+	area.name = "Flood_%d" % floods.size()
+	area.add_to_group("lava")
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = wsize
+	col.shape = sh
+	area.add_child(col)
+	area.body_entered.connect(_on_lava_entered)
+	add_child(area)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = wsize
+	mi.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.25, 0.5, 0.85, 0.55)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.2
+	mi.material_override = mat
+	add_child(mi)
+	f["area"] = area
+	f["mesh"] = mi
+	_cursor += dir * d
+
+
+## Water surface height for a flood (top of the kill volume).
+func flood_water_top(f: Dictionary) -> float:
+	var phi := TAU * time / float(f["period"]) + float(f["phase"])
+	return float(f["pad_top"]) - 1.7 + 1.05 * (1.0 + sin(phi))
+
+
+## Bot timing helper: true when the pad is dry and the water is receding
+## (stays dry for the whole crossing).
+func flood_safe(f: Dictionary) -> bool:
+	var phi := TAU * time / float(f["period"]) + float(f["phase"])
+	return flood_water_top(f) < float(f["pad_top"]) - 0.25 and cos(phi) < 0.15
+
+
+## W4A golden key: collect it to open the locked gate (O) in this chamber.
+func _key() -> void:
+	var dir := DIRS[_dir]
+	var right := DIRS[(_dir + 1) % 4]
+	var center := _cursor + dir * 1.0
+	var psize := Vector3(absf(right.x) * 4 + absf(dir.x) * 3, THICK, absf(right.z) * 4 + absf(dir.z) * 3)
+	var pc := _cursor + dir * 1.5
+	_boxes.append({"min": pc + Vector3(0, -THICK / 2.0, 0) - psize / 2.0, "size": psize, "gold": false})
+	var area := Area3D.new()
+	area.name = "Key"
+	area.position = center + Vector3(0, 1.1, 0)
+	var col := CollisionShape3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = 1.3
+	col.shape = sh
+	area.add_child(col)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.85, 0.25)
+	mat.emission_enabled = true
+	mat.emission = Color(0.7, 0.55, 0.1)
+	mat.metallic = 0.8
+	mat.roughness = 0.25
+	var shaft := MeshInstance3D.new()
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.18, 0.55, 0.18)
+	shaft.mesh = sm
+	shaft.position = Vector3(0, -0.1, 0)
+	shaft.material_override = mat
+	area.add_child(shaft)
+	var head := MeshInstance3D.new()
+	var hm := BoxMesh.new()
+	hm.size = Vector3(0.4, 0.4, 0.12)
+	head.mesh = hm
+	head.position = Vector3(0, 0.35, 0)
+	head.material_override = mat
+	area.add_child(head)
+	area.body_entered.connect(_on_key_entered.bind(area))
+	add_child(area)
+	nav.append({"pos": center + Vector3(0, 0.6, 0), "kind": "key", "ref": null})
+	_cursor += dir * 2.0
+
+
+func _on_key_entered(body: Node3D, area: Area3D) -> void:
+	if body.is_in_group("player") and not key_taken:
+		key_taken = true
+		var hud := get_node_or_null("../HUD")
+		if hud != null and hud.has_method("toast"):
+			hud.toast("KEY FOUND!")
+		area.queue_free()
+
+
+## W4A locked gate: like a door (D) but opened by the chamber key (J) on
+## contact instead of a lever/plate. A trigger zone in front checks the key.
+func _lockdoor(id: int, w: float) -> void:
+	var dir := DIRS[_dir]
+	var right := DIRS[(_dir + 1) % 4]
+	var center := _cursor + dir * (w / 2.0)
+	var psize := Vector3(
+		absf(right.x) * w + absf(dir.x) * w, THICK,
+		absf(right.z) * w + absf(dir.z) * w)
+	_boxes.append({"min": center + Vector3(0, -THICK / 2.0, 0) - psize / 2.0, "size": psize, "gold": false})
+	var body := StaticBody3D.new()
+	body.name = "LockDoor_%d" % id
+	body.position = center + Vector3(0, 1.5, 0)
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(absf(right.x) * w + absf(dir.x) * 0.5, 3.0, absf(right.z) * w + absf(dir.z) * 0.5)
+	col.shape = sh
+	body.add_child(col)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sh.size
+	mi.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.3, 0.3, 0.38)
+	mat.metallic = 0.6
+	mat.roughness = 0.4
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = mat
+	body.add_child(mi)
+	# Keyhole emblem (visual).
+	var hole := MeshInstance3D.new()
+	var km := BoxMesh.new()
+	km.size = Vector3(0.55, 0.5, 0.3)
+	hole.mesh = km
+	hole.position = Vector3(0, 0.2, 0)
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_color = Color(1.0, 0.85, 0.25)
+	hmat.emission_enabled = true
+	hmat.emission = Color(0.6, 0.5, 0.1)
+	hole.material_override = hmat
+	body.add_child(hole)
+	add_child(body)
+	doors[id] = {"body": body, "col": col, "mat": mat, "open": false}
+	# Trigger zone in front of the door: opens when the player carries the key.
+	var trig := Area3D.new()
+	trig.position = _cursor - dir * 1.0 + Vector3(0, 1.2, 0)
+	var tcol := CollisionShape3D.new()
+	var tsh := SphereShape3D.new()
+	tsh.radius = 1.8
+	tcol.shape = tsh
+	trig.add_child(tcol)
+	trig.body_entered.connect(_on_lockdoor_entered.bind(id))
+	add_child(trig)
+	nav.append({"pos": center + Vector3(0, 0.6, 0), "kind": "door", "ref": null})
+	_cursor += dir * w
+
+
+func _on_lockdoor_entered(body: Node3D, id: int) -> void:
+	if not body.is_in_group("player"):
+		return
+	if key_taken:
+		open_door(id)
+	else:
+		var hud := get_node_or_null("../HUD")
+		if hud != null and hud.has_method("toast"):
+			hud.toast("NEED THE KEY!")
+
+
+## W4A stone pillar elevator: a vertical mover across a gap. Design rule:
+## the pad after a Q step sits 2.0 higher (dy=2.0). The bot waits at the
+## near edge, boards when the platform top is below its feet and descending,
+## rides up, and steps off near the top.
+func _pillar_elevator(d: float) -> void:
+	var dir := DIRS[_dir]
+	var center := _cursor + dir * (d / 2.0)
+	var base_y := _cursor.y
+	var body := AnimatableBody3D.new()
+	body.name = "Pillar_%d" % pillars.size()
+	body.sync_to_physics = true
+	body.position = center + Vector3(0, base_y + 0.2, 0)
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(3.6, THICK, 3.6)
+	col.shape = sh
+	body.add_child(col)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sh.size
+	mi.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = theme["mover_col"]
+	mat.roughness = 0.7
+	mi.material_override = mat
+	body.add_child(mi)
+	add_child(body)
+	var p := {"body": body, "center_y": base_y + 0.2, "amp": 1.6,
+		"period": 6.0, "phase": float(pillars.size()) * 1.7}
+	pillars.append(p)
+	nav.append({"pos": center + Vector3(0, 0.6, 0), "kind": "pillar", "ref": p})
+	_cursor += dir * d
+
+
+## Pillar platform top height (for the bot's board/ride gates).
+func pillar_top(p: Dictionary) -> float:
+	return (p["body"] as Node3D).position.y + THICK / 2.0
+
+
+## True when the bot may board the pillar (top below feet, descending).
+func pillar_boardable(p: Dictionary, feet_y: float) -> bool:
+	var phi := TAU * time / float(p["period"]) + float(p["phase"])
+	return pillar_top(p) <= feet_y - 0.35 and cos(phi) <= 0.2
+
+
 func _build_special_pad(center: Vector3, size: Vector3, kind: String) -> void:
 	var body := StaticBody3D.new()
 	body.name = "%s_%d" % [kind.capitalize(), _special_count()]
@@ -947,9 +1449,18 @@ func _build_finish_gate(pad_top_center: Vector3) -> void:
 ## Kenney Starter Kit decorations (CC0): grass tufts on pads, clouds above.
 ## Visual only -- no collision, physics stays on the proven voxel terrain.
 func _build_decorations() -> void:
-	if theme["name"] == "TOMB":
+	var tname := String(theme["name"])
+	if tname == "TOMB":
 		_build_torches()
 		_build_tomb_chamber()
+		return
+	if tname == "CRYPT":
+		# Sealed underground: green torches, no sky decor.
+		_build_torches(Color(0.5, 0.9, 0.6), Color(0.5, 0.9, 0.65))
+		return
+	if tname == "ABYSS":
+		# Sealed underground: violet glow torches, no sky decor.
+		_build_torches(Color(0.7, 0.4, 1.0), Color(0.65, 0.4, 0.95))
 		return
 	var cloud_scene: PackedScene = null
 	var grass_scene: PackedScene = null
@@ -975,7 +1486,8 @@ func _build_decorations() -> void:
 
 
 ## Tomb torches: emissive flame posts along the path (visual only).
-func _build_torches() -> void:
+## CRYPT/ABYSS pass cooler flame/light colors (green / violet).
+func _build_torches(flame_col := Color(1.0, 0.6, 0.2), light_col := Color(1.0, 0.62, 0.28)) -> void:
 	for i in range(nav.size()):
 		if i % 2 != 0:
 			continue
@@ -995,9 +1507,9 @@ func _build_torches() -> void:
 		flame.mesh = fm
 		flame.position = p + Vector3(1.8, 0.95, 0.0)
 		var fmat := StandardMaterial3D.new()
-		fmat.albedo_color = Color(1.0, 0.6, 0.2)
+		fmat.albedo_color = flame_col
 		fmat.emission_enabled = true
-		fmat.emission = Color(1.0, 0.5, 0.1)
+		fmat.emission = flame_col
 		fmat.emission_energy_multiplier = 2.0
 		flame.material_override = fmat
 		add_child(flame)
@@ -1005,7 +1517,7 @@ func _build_torches() -> void:
 		# of being a glowing cube only. Shadows off (mobile perf budget).
 		var glow := OmniLight3D.new()
 		glow.position = flame.position + Vector3(0, 0.3, 0)
-		glow.light_color = Color(1.0, 0.62, 0.28)
+		glow.light_color = light_col
 		glow.light_energy = 2.6
 		glow.omni_range = 8.0
 		glow.shadow_enabled = false
@@ -1071,8 +1583,10 @@ func _shell_box(pos: Vector3, size: Vector3, mat: StandardMaterial3D) -> void:
 
 ## Theme-specific props so each chamber world reads distinct (not just a
 ## colour swap): TOMB broken pillars+rubble, CANYON cacti+rocks, FROST ice,
-## VOLCANO obsidian+lava rock. Non-collision MeshInstance3D, seeded, placed
-## 6-10 units off the nav waypoints (outside the pads). Bot nav untouched.
+## VOLCANO obsidian+lava rock, CRYPT bones+coffins+urns, OASIS palms+reeds,
+## SKY cloud pillars+floating rocks, ABYSS glow crystals+dark spires.
+## Non-collision MeshInstance3D, seeded, placed 6-10 units off the nav
+## waypoints (outside the pads). Bot nav untouched.
 func _build_theme_props() -> void:
 	var world_name := String(theme["name"])
 	if world_name == "TOMB":
@@ -1113,6 +1627,34 @@ func _spawn_theme_prop(world: String, x: float, y: float, z: float, rng: RandomN
 				_obsidian(x, y, z, rng)
 			else:
 				_lavarock(x, y, z, rng)
+		"CRYPT":
+			var r := rng.randf()
+			if r < 0.4:
+				_bones(x, y, z, rng)
+			elif r < 0.7:
+				_coffin(x, y, z, rng)
+			else:
+				_urn(x, y, z, rng)
+		"OASIS":
+			var r := rng.randf()
+			if r < 0.45:
+				_palm(x, y, z, rng)
+			elif r < 0.75:
+				_reed(x, y, z, rng)
+			else:
+				_rock(x, y, z, rng, theme["stone"])
+		"SKY":
+			var r := rng.randf()
+			if r < 0.5:
+				_cloudpillar(x, y, z, rng)
+			else:
+				_floatingrock(x, y, z, rng)
+		"ABYSS":
+			var r := rng.randf()
+			if r < 0.5:
+				_crystal(x, y, z, rng)
+			else:
+				_spire(x, y, z, rng)
 		_:
 			_rock(x, y, z, rng, theme["stone"])
 
@@ -1182,6 +1724,85 @@ func _lavarock(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void
 	_prop_box(x, y + s * 0.72, z, Vector3(s * 0.6, 0.08, s * 0.6), Color(1.0, 0.45, 0.1), 0.5, true)
 
 
+## CRYPT: a scatter of bone piles (white boxes + a skull block).
+func _bones(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var bone := Color(0.85, 0.83, 0.74)
+	for k in range(rng.randi_range(3, 5)):
+		var s := rng.randf_range(0.15, 0.4)
+		_prop_box(x + rng.randf_range(-0.7, 0.7), y + s * 0.4, z + rng.randf_range(-0.7, 0.7),
+				Vector3(s * 1.6, s * 0.5, s * 0.5), bone.darkened(rng.randf_range(0.0, 0.12)), 0.95)
+	_prop_box(x, y + 0.22, z, Vector3(0.34, 0.34, 0.34), bone, 0.9)
+
+
+## CRYPT: a stone coffin slab with a lid.
+func _coffin(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var c: Color = theme["stone"].darkened(0.1)
+	_prop_box(x, y + 0.3, z, Vector3(0.9, 0.6, 2.0), c, 0.95)
+	_prop_box(x, y + 0.65, z, Vector3(1.0, 0.12, 2.1), c.darkened(0.12), 0.9)
+	if rng.randf() < 0.5:
+		_prop_box(x, y + 0.75, z - 0.4, Vector3(0.3, 0.1, 0.7), Color(0.7, 0.68, 0.6), 0.9)
+
+
+## CRYPT/OASIS: a clay urn (two stacked boxes).
+func _urn(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var c := Color(0.62, 0.42, 0.28)
+	var h := rng.randf_range(0.5, 0.8)
+	_prop_box(x, y + h * 0.35, z, Vector3(0.5, h * 0.7, 0.5), c, 0.95)
+	_prop_box(x, y + h * 0.8, z, Vector3(0.34, h * 0.25, 0.34), c.darkened(0.1), 0.95)
+
+
+## OASIS: a palm (trunk + frond boxes).
+func _palm(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var h := rng.randf_range(2.4, 3.6)
+	var trunk := Color(0.45, 0.32, 0.2)
+	var leaf := Color(0.25, 0.55, 0.3)
+	_prop_box(x, y + h / 2.0, z, Vector3(0.35, h, 0.35), trunk, 0.95)
+	for k in range(4):
+		var a := TAU * float(k) / 4.0 + rng.randf() * 0.4
+		_prop_box(x + cos(a) * 0.7, y + h + 0.1, z + sin(a) * 0.7,
+				Vector3(1.3, 0.12, 0.4), leaf, 0.9)
+
+
+## OASIS: a clump of reeds (thin green boxes).
+func _reed(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var leaf := Color(0.3, 0.6, 0.35)
+	for k in range(rng.randi_range(3, 6)):
+		var h := rng.randf_range(0.8, 1.5)
+		_prop_box(x + rng.randf_range(-0.4, 0.4), y + h / 2.0, z + rng.randf_range(-0.4, 0.4),
+				Vector3(0.08, h, 0.08), leaf, 0.9)
+
+
+## SKY: a soft cloud pillar (stacked white boxes).
+func _cloudpillar(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var c := Color(0.95, 0.96, 1.0)
+	for k in range(rng.randi_range(2, 4)):
+		var s := rng.randf_range(1.2, 2.2)
+		_prop_box(x + rng.randf_range(-0.5, 0.5), y + 0.4 + float(k) * 0.7, z + rng.randf_range(-0.5, 0.5),
+				Vector3(s, 0.6, s), c, 1.0)
+
+
+## SKY: a floating rock chunk.
+func _floatingrock(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var s := rng.randf_range(0.8, 1.6)
+	_prop_box(x, y + rng.randf_range(1.0, 2.5), z, Vector3(s, s * 0.7, s * 0.9),
+			theme["stone"].darkened(0.05), 0.95)
+
+
+## ABYSS: a glowing violet crystal cluster.
+func _crystal(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var c := Color(0.6, 0.3, 0.95)
+	for k in range(rng.randi_range(2, 4)):
+		var h := rng.randf_range(0.8, 1.8)
+		_prop_box(x + rng.randf_range(-0.5, 0.5), y + h / 2.0, z + rng.randf_range(-0.5, 0.5),
+				Vector3(0.3, h, 0.3), c, 0.35, true)
+
+
+## ABYSS: a dark rock spire.
+func _spire(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
+	var h := rng.randf_range(2.0, 3.8)
+	_prop_box(x, y + h / 2.0, z, Vector3(0.6, h, 0.6), theme["stone"].darkened(0.2), 0.95)
+
+
 ## Distant desaturated backdrop so the chamber does not visibly end at the course.
 func _build_background() -> void:
 	if String(theme["name"]) == "TOMB":
@@ -1235,10 +1856,10 @@ func _build_light() -> void:
 	sky.sky_material = sky_mat
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.9 if theme["name"] == "TOMB" else 0.6
+	e.ambient_light_energy = float(theme.get("ambient", 0.9 if theme["name"] == "TOMB" else 0.6))
 	e.fog_enabled = true
 	e.fog_light_color = theme["sky_horizon"]
-	e.fog_density = 0.005
+	e.fog_density = float(theme.get("fog", 0.005))
 	env.environment = e
 	add_child(env)
 
@@ -1266,6 +1887,25 @@ func _physics_process(delta: float) -> void:
 	for b in blades:
 		var boff: float = b["amp"] * sin(TAU * time / float(b["period"]) + float(b["phase"]))
 		b["body"].position = b["center"] + b["axis"] * boff + Vector3(0, 1.5, 0)
+	for s in scythes:
+		var ang: float = float(s["amp"]) * sin(TAU * time / float(s["period"]) + float(s["phase"]))
+		var piv: Node3D = s["pivot"]
+		piv.basis = Basis(s["axis"], ang)
+	for g in gases:
+		var t := fmod(time + float(g["phase"]), float(g["period"]))
+		var on: bool = t < float(g["active"])
+		if on != g["is_on"]:
+			g["is_on"] = on
+			g["col"].set_deferred("disabled", not on)
+			g["mat"].albedo_color.a = 0.42 if on else 0.0
+	for f in floods:
+		var wt := flood_water_top(f)
+		var pos := Vector3(float(f["cx"]), wt - 1.2, float(f["cz"]))
+		(f["area"] as Area3D).position = pos
+		(f["mesh"] as MeshInstance3D).position = pos
+	for p in pillars:
+		var off: float = float(p["amp"]) * sin(TAU * time / float(p["period"]) + float(p["phase"]))
+		(p["body"] as Node3D).position.y = float(p["center_y"]) + off
 	for cr in crumbles:
 		if cr["state"] == "warning":
 			cr["t"] += delta

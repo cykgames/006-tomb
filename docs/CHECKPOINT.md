@@ -182,3 +182,117 @@ before the headless run to see relics accumulate from 0.
 ## R2 評審修復（2026-12-13，commit e57bdc4）
 - code_2 非阻塞：show_finish() 補 force_release（orbit+joystick），與 toggle_pause
   對稱。test_reviewfix GREEN。CameraRig 滑動環視無回歸（code_2 R2 確認）。
+
+## W4A — 30-chamber expansion (2026-12-13, W4A/W4A2/W4A3)
+
+Uncommitted working-tree expansion from 6 → 30 chambers. CameraRig.gd,
+Audio.gd, project.godot, autoload/music.gd untouched. NOT committed/pushed.
+
+### Chamber / wing layout (5 wings × 6 = 30)
+
+Wing = `index / PER_WORLD` (LevelSelect groups by `idx = w*PER_WORLD + i`).
+`Game.LEVEL_COUNT=30`, `WORLD_COUNT=5`, `PER_WORLD=6`. Original 6 chambers
+preserved: old 0–4 keep indices 0–4; old 5 (TREASURE SANCTUM) moved to 29.
+
+- **Wing 0 · THE TOMB** (L0–5): ENTRANCE, BLADE HALL, LEVER GATE,
+  PRESSURE PATH, CRUMBLE DEPTHS, SUNKEN COURT
+- **Wing 1 · THE CRYPT** (L6–11): OSSUARY, GAS HOLLOW, BONE GALLERY,
+  CRYPT RUN, SILENT NAVE, CATACOMB GAP
+- **Wing 2 · THE OASIS** (L12–17): PALM SHORE, MIRAGE WELL, LOTUS MARSH,
+  SUNKEN BAZAAR, DRY CANAL, OASIS CROWN
+- **Wing 3 · THE SKY VAULT** (L18–23): CLOUD STAIR, WIND TERRACE,
+  KEYED SANCTUM, HANGING GARDENS, STORM ARCHIVE, VAULT APEX
+- **Wing 4 · THE ABYSS** (L24–29): DESCENT, VOID BRIDGE, MAGMA WEB,
+  LAST GAUNTLET, ABYSS GATE, TREASURE SANCTUM (treasure finale)
+
+### New mechanics (W4A step codes)
+
+Added to the existing set (P pad, G gap, L lava, M mover, B bounce, V vanish,
+S spinner, I ice, T turn, C climb, K spikes, X blade, F crumble, W lever,
+A plate, D door, R relic):
+
+- **Y = scythe** (w): swinging blade hazard, timed sweep across the pad.
+- **E = gas vent** (d): periodic gas eruption; kill area around the vent.
+- **N = sinking sand** (w, l): sand pad that sinks under the bot.
+- **U = flood** (d): rising-water hazard. Bot waits at a wait point until
+  `flood_safe()` (water low + receding), then crosses before it rises.
+- **Q = pillar elevator** (d): moving pillar platform.
+- **J = key**, **O = locked door** (id, w): key-gated door puzzle.
+
+### New themes
+
+`LevelGen.THEMES.size() == 8`: original 4 (TOMB, CANYON, FROST, VOLCANO) +
+4 new (**CRYPT**, **OASIS**, **SKY**, **ABYSS**). New chambers use the new
+themes; the original chambers keep their legacy theme tags. New themes carry
+`ambient`/`fog` tuning (CRYPT/ABYSS darker + foggier, OASIS/SKY brighter).
+
+### Relic system
+
+6 relics (`relic1`..`relic6`), each referenced exactly once across LEVELS,
+persist cross-level in `Game` (autoload). `RELICS_NEEDED == 6`. The treasure
+finale (L29 TREASURE SANCTUM) goal is gated on holding all 6.
+
+- relic1 LEVER GATE · relic2 PRESSURE PATH · relic3 CRUMBLE DEPTHS ·
+  relic4 BONE GALLERY · relic5 LOTUS MARSH · relic6 KEYED SANCTUM
+
+### Save migration design (save v2)
+
+`Game.SAVE_VERSION = 2`. Old 6-chamber saves keyed `progress.json` by chamber
+index 0–5 with **no** version field. W4A moves the treasure finale (old key 5
+→ new key 29), so `load_progress()` remaps old-format saves on load:
+
+- keys 0–4 → identity; key 5 → 29 (stars/time/coins/relics preserved).
+- version 2 written back to disk; stale key 5 removed (new chamber 5
+  SUNKEN COURT starts fresh).
+- version-2 saves load unchanged (no remap, no rewrite).
+- guard: keys ≥ 6 in an old save are dropped (ambiguous).
+- fresh saves carry `"version": 2`.
+
+Covered by `tools/test_w4_migration.gd` (4 cases) → W4MIG_PASS.
+
+### Clear sweep — 30/30 (W4A3)
+
+Headless autopilot, `mode=clear`, all 30 chambers **CLEAR_PASS**. Total
+falls = 17 (all recoverable; every chamber finishes within cap):
+
+| falls | chambers |
+|------:|----------|
+| 0 | L0, L2, L3, L4, L6, L7, L8, L10–L23, L25, L28, L29 (24 chambers) |
+| 1 | L1 BLADE HALL, L5 SUNKEN COURT, L9 CRYPT RUN |
+| 2 | L27 LAST GAUNTLET |
+| 6 | L24 DESCENT, L26 MAGMA WEB |
+
+W4A3 fixes on top of W4A2:
+- **L10 SILENT NAVE** — two adjacent gas vents `["E",3],["E",3]` put the gas1
+  wait point inside gas0's kill area (death loop). Fix: insert a pad between
+  them → `["E",3],["P",4,4],["E",3]` (applied by W4A2, verified here).
+- **L25 VOID BRIDGE** — `_flood()` calls `_pad(4,d)` (advances cursor by d)
+  *and* `_cursor += dir*d` (double-advance), leaving an extra d-length gap
+  after every flood pad. VOID BRIDGE's explicit `G 3.0` after the flood added
+  to that, making an **8.0-unit gap** — beyond the bot's ~7.8 max double-jump,
+  so it clipped P4 8's near wall and fell (144 falls). Fix: drop the redundant
+  post-flood `G 3.0` and redesign to 7 steps with a pad landing right after the
+  flood (post-flood gap = the flood's own 5.0, the proven-jumpable pattern from
+  MIRAGE WELL): `G 2.5, P 4 6, G 3.0, U 5, P 4 6, G 2.5, P 4 8`. Now falls=0.
+  (The `_flood` double-advance was left as-is — every flood level is tuned
+  around it; removing it would desync DRY CANAL's stacked-flood wait points.)
+
+### Tests + boot (W4A3)
+
+- `tools/test_w4_count.tscn` → **W4COUNT_PASS** (30 chambers, 5×6, 8 themes,
+  relic1–6 each once, treasure last, originals preserved).
+- `tools/test_w4_migration.tscn` → **W4MIG_PASS** (save v2 remap).
+- Headless boot `Main.tscn --quit-after 180` → 0 script errors.
+
+### Logs (D:\cykagent-artifacts\games_expand_20261213\logs\)
+
+- `W4A3_L10.log` — L10 SILENT NAVE CLEAR_PASS (falls=0)
+- `W4A3_L25.log` — L25 VOID BRIDGE CLEAR_PASS (falls=0)
+- `W4A3_clear30.log` — full 30/30 sweep, all CLEAR_PASS, falls=17
+- `W4A3_GREEN_count.log` — W4COUNT_PASS
+- `W4A3_GREEN_migration.log` — W4MIG_PASS
+- `W4A3_boot.log` — clean headless boot (0 script errors)
+
+Repro (per-chamber): `Godot_v4.7.2-stable_win64_console.exe --headless
+--fixed-fps 60 --path . res://tools/test_w4_runner.tscn -- mode=clear
+start=<N> count=1 fall_debug=1 lava_debug=1` (note `-- key=value` syntax).

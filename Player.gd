@@ -36,6 +36,8 @@ var _jumps_left := 2
 var _dead := false
 var _last_checkpoint := Vector3.ZERO
 var _on_ice := false
+var _on_sand := false   # W4A: standing on sinking sand (slow + sink)
+var _sink := 0.0        # W4A: sand sink accumulation (seconds); >2.4 respawns
 var _squash := 0.0
 var _anim_t := 0.0
 var _facing := 0.0
@@ -43,6 +45,7 @@ var _facing := 0.0
 var _nav_idx := 0
 var _ap_dir := Vector3.ZERO
 var _stuck_t := 0.0
+var _ap_no_advance := false   # W4A: suppress waypoint advance (pillar mid-air)
 # Ledge mantle (auto pull-up when touching a marked ledge)
 var _mantle_target: Variant = null
 var _mantle_from := Vector3.ZERO
@@ -244,7 +247,9 @@ func _physics_process(delta: float) -> void:
 		fric = ICE_FRICTION
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	if wish.length() > 0.01:
-		hv = hv.move_toward(wish * SPEED, accel * delta)
+		# W4A: sinking sand slows the player (keep moving!).
+		var spd := SPEED * (0.55 if _on_sand else 1.0)
+		hv = hv.move_toward(wish * spd, accel * delta)
 	else:
 		hv = hv.move_toward(Vector3.ZERO, fric * delta)
 	velocity.x = hv.x
@@ -252,17 +257,27 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	# Floor material + bounce pads.
 	_on_ice = false
+	_on_sand = false
 	if is_on_floor():
 		var fc := get_last_slide_collision()
 		if fc != null and fc.get_collider() != null:
 			var body := fc.get_collider()
 			if body.is_in_group("ice"):
 				_on_ice = true
+			if body.is_in_group("sand"):
+				_on_sand = true
 			if not was_on_floor and body.is_in_group("bounce"):
 				velocity.y = BOUNCE_VELOCITY
 				_jumps_left = 1
 				_squash = -0.35
 				bounced.emit()
+	# W4A: sinking sand -- linger too long and you go under.
+	if _on_sand and is_on_floor():
+		_sink += delta
+		if _sink > 2.4:
+			respawn()
+	else:
+		_sink = maxf(0.0, _sink - delta * 1.5)
 	if is_on_floor() and not was_on_floor:
 		_squash = 0.35
 		if _dust:
@@ -282,6 +297,7 @@ func _physics_process(delta: float) -> void:
 func _autopilot_think(delta: float) -> void:
 	var target: Vector3 = level.goal_pos
 	var have_nav: bool = _nav_idx < level.nav.size()
+	_ap_no_advance = false
 	if have_nav:
 		var n: Dictionary = level.nav[_nav_idx]
 		target = n["pos"]
@@ -297,9 +313,68 @@ func _autopilot_think(delta: float) -> void:
 			if not level.blade_safe(n["ref"]):
 				_ap_dir = Vector3.ZERO
 				return
+		if n["kind"] == "scythe" and is_on_floor():
+			# Wait before the sweep pad until the pendulum is at an extreme
+			# and moving away (center stays clear for the crossing).
+			if _dbg_flag("scythe_debug") and Engine.get_physics_frames() % 15 == 0:
+				var s: Dictionary = n["ref"]
+				var phi: float = TAU * float(level.time) / float(s["period"]) + float(s["phase"])
+				var ang: float = float(s["amp"]) * sin(phi)
+				var piv: Node3D = s["pivot"]
+				var nxt_p = level.nav[_nav_idx + 1]["pos"] if _nav_idx + 1 < level.nav.size() else Vector3.ZERO
+				print("SCYTHE nav=%d pos=%s safe=%s ang=%.2f bladx=%.2f waitpt=%s piv=%s nxt=%s" % [
+					_nav_idx, position, level.scythe_safe(s), ang, 2.45 * sin(ang),
+					n["pos"], piv.global_position if piv != null else Vector3.ZERO, nxt_p])
+			if not level.scythe_safe(n["ref"]):
+				_ap_dir = Vector3.ZERO
+				return
+		if n["kind"] == "gas" and is_on_floor():
+			# Wait before the vent until the gas is off with margin to cross.
+			if not level.gas_safe(n["ref"]):
+				_ap_dir = Vector3.ZERO
+				return
+		if n["kind"] == "flood" and is_on_floor():
+			# Wait before the pad until the water is low and receding.
+			if not level.flood_safe(n["ref"]):
+				_ap_dir = Vector3.ZERO
+				return
+		if n["kind"] == "pillar":
+			# Stone pillar elevator: always track the platform; board when its
+			# top is below the feet and descending, ride up, step off near top.
+			var pb: Node3D = n["ref"]["body"]
+			var ptop: float = level.pillar_top(n["ref"])
+			target = pb.global_position + Vector3(0, 0.6, 0)
+			if _pillar_dbg() and Engine.get_physics_frames() % 30 == 0:
+				print("PILLAR nav=%d pos=%s ptop=%.2f floor=%s" % [_nav_idx, position, ptop, is_on_floor()])
+			if is_on_floor():
+				var feet := position.y - 0.7
+				var on_plat := _ray_hits_body(pb)
+				# Next GROUND waypoint: skip checkpoint markers (cp:true sits at
+				# pad_top+1.5, which would overestimate next_ground by 0.9 and
+				# make the ride gate unreachable). The main nav sits at pad_top+0.6.
+				var nxt: Dictionary = {}
+				for k in range(_nav_idx + 1, level.nav.size()):
+					var cand: Dictionary = level.nav[k]
+					if not cand.get("cp", false):
+						nxt = cand
+						break
+				var next_ground: float = float(nxt.get("pos", position).y) - 0.6 if not nxt.is_empty() else ptop
+				if _pillar_dbg() and Engine.get_physics_frames() % 30 == 0:
+					print("PILLAR2 on_plat=%s boardable=%s feet=%.2f next_g=%.2f" % [on_plat, level.pillar_boardable(n["ref"], feet), feet, next_ground])
+				if on_plat:
+					if ptop < next_ground - 0.15:
+						_ap_dir = Vector3.ZERO   # ride up
+						return
+					# Near the top: fall through (advance + walk off onto ledge).
+				else:
+					if not level.pillar_boardable(n["ref"], feet):
+						_ap_dir = Vector3.ZERO   # wait at the near edge
+						return
+			else:
+				_ap_no_advance = true   # falling toward the platform: don't skip ahead
 	var to := target - position
 	var flat := Vector3(to.x, 0.0, to.z)
-	if flat.length() < 1.3 and absf(to.y) < 2.5:
+	if flat.length() < 1.3 and absf(to.y) < 2.5 and not _ap_no_advance:
 		if have_nav:
 			_nav_idx += 1
 			_stuck_t = 0.0
@@ -330,6 +405,27 @@ func _autopilot_think(delta: float) -> void:
 	if _stuck_t > 2.0:
 		_buffer = JUMP_BUFFER
 		_stuck_t = 0.0
+
+
+## W4A: true when the bot is standing on the given body (pillar platform).
+func _ray_hits_body(body: Node) -> bool:
+	var sp := get_world_3d().direct_space_state
+	var from := position + Vector3(0, -0.2, 0)
+	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -1.6, 0)))
+	return not hit.is_empty() and hit.get("collider") == body
+
+
+## W4A debug: true when run with ++pillar_debug=1.
+func _pillar_dbg() -> bool:
+	return _dbg_flag("pillar_debug")
+
+
+## W4A debug: true when run with ++<flag> (any user arg starting with flag).
+func _dbg_flag(flag: String) -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(flag):
+			return true
+	return false
 
 
 func _process(delta: float) -> void:
@@ -378,13 +474,19 @@ func _process(delta: float) -> void:
 		_visual.scale = Vector3(1.0 + _squash * 0.5, 1.0 - _squash, 1.0 + _squash * 0.5)
 	else:
 		_visual.scale = Vector3.ONE
+	# W4A: sinking sand -- the character sinks into the sand as _sink grows.
+	_visual.position.y = (-0.8 if _gltf_mode else -0.7) - minf(_sink * 0.13, 0.4)
 
 
 func respawn() -> void:
+	if _dbg_flag("fall_debug"):
+		print("FALL pos=%s nav=%d cp=%s" % [position, _nav_idx, _last_checkpoint])
 	position = _last_checkpoint
 	velocity = Vector3.ZERO
 	_jumps_left = 2
 	_mantle_target = null
+	_sink = 0.0
+	_on_sand = false
 	if autopilot:
 		# Resume from the nav waypoint nearest the checkpoint we fell back to.
 		var best := 0

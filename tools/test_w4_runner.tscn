@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3 uid="uid://tombw4runner01"]
+
+[ext_resource type="Script" path="res://tools/levels_runner.gd" id="1"]
+
+[node name="Runner" type="Node"]
+script = ExtResource("1")
+mode = "clear"
+level_start = 0
+level_count = 30

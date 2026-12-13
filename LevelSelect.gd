@@ -1,9 +1,15 @@
 extends Control
-## Level select: 6 tomb chambers, stars, sequential unlock, total stars.
-## All UI built in code. Tap an unlocked chamber -> Main.tscn.
+## Level select: 30 tomb chambers in 5 wings, stars, sequential unlock,
+## total stars. All UI built in code. Tap an unlocked chamber -> Main.tscn.
 
-const WORLD_NAMES := ["THE TOMB"]
-const WORLD_COLORS := [Color(0.85, 0.68, 0.38)]
+const WORLD_NAMES := ["THE TOMB", "THE CRYPT", "THE OASIS", "THE SKY VAULT", "THE ABYSS"]
+const WORLD_COLORS := [
+	Color(0.85, 0.68, 0.38),   # THE TOMB - sand gold
+	Color(0.55, 0.85, 0.60),   # THE CRYPT - bone green
+	Color(0.35, 0.80, 0.80),   # THE OASIS - lagoon teal
+	Color(0.55, 0.72, 1.00),   # THE SKY VAULT - cloud blue
+	Color(0.72, 0.45, 1.00),   # THE ABYSS - void violet
+]
 
 
 func _ready() -> void:
@@ -71,7 +77,7 @@ func _build_ui() -> void:
 	var sub := _mk_label("%d CHAMBERS · STARS %d/%d · RELICS %d/%d" % [Game.LEVEL_COUNT, Game.total_stars(), Game.LEVEL_COUNT * 3, Game.relic_count(), Game.RELICS_NEEDED], 32, Color(1.0, 0.85, 0.2))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hv.add_child(sub)
-	var hint := _mk_label("CLIMB LEDGES · DODGE TRAPS · PULL LEVERS · FIND 3 RELICS", 24, Color(0.7, 0.75, 0.85))
+	var hint := _mk_label("CLIMB LEDGES · DODGE TRAPS · PULL LEVERS · FIND 6 RELICS", 24, Color(0.7, 0.75, 0.85))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(hint)
 
