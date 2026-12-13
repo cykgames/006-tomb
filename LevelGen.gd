@@ -79,6 +79,14 @@ const THEMES := [
 		"sun": Color(0.60, 0.40, 0.90), "sun_rot": Vector3(-65, -10, 0),
 		"ambient": 0.5, "fog": 0.014,
 	},
+	{
+		"name": "TREASURE",
+		"grass": Color(0.82, 0.66, 0.34), "dirt": Color(0.50, 0.38, 0.18),
+		"stone": Color(0.72, 0.58, 0.30), "mover_col": Color(0.95, 0.75, 0.20),
+		"sky_top": Color(0.16, 0.10, 0.04), "sky_horizon": Color(0.85, 0.62, 0.25),
+		"sun": Color(1.0, 0.88, 0.55), "sun_rot": Vector3(-50, -30, 0),
+		"ambient": 0.8, "fog": 0.006,
+	},
 ]
 
 ## Steps: P=pad(w,l,dy) G=gap(d) L=lava(d) M=mover(d) B=bounce V=vanish(n)
@@ -96,16 +104,16 @@ const LEVELS := [
 	# --- Wing 0: THE TOMB (original chambers 0-4 + new SUNKEN COURT) ---
 	{"name": "ENTRANCE", "world": 0, "theme": 0, "par": 45.0, "steps": [
 		["G", 1.5], ["P", 6, 8], ["C", 3.5], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
-	{"name": "BLADE HALL", "world": 1, "theme": 1, "par": 55.0, "steps": [
+	{"name": "BLADE HALL", "world": 0, "theme": 1, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["X", 6], ["G", 3.0], ["P", 4, 6],
 		["F", 3], ["P", 4, 8], ["X", 6], ["G", 2.5], ["P", 4, 8]]},
-	{"name": "LEVER GATE", "world": 2, "theme": 2, "par": 55.0, "steps": [
+	{"name": "LEVER GATE", "world": 0, "theme": 2, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["W", 0], ["G", 2.5], ["P", 4, 4],
 		["D", 0, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic1"], ["G", 3.0], ["P", 4, 8]]},
-	{"name": "PRESSURE PATH", "world": 3, "theme": 3, "par": 60.0, "steps": [
+	{"name": "PRESSURE PATH", "world": 0, "theme": 3, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["A", 1], ["K", 3.0], ["P", 4, 6],
 		["D", 1, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic2"], ["G", 3.0], ["P", 4, 8]]},
-	{"name": "CRUMBLE DEPTHS", "world": 2, "theme": 2, "par": 65.0, "steps": [
+	{"name": "CRUMBLE DEPTHS", "world": 0, "theme": 2, "par": 65.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["F", 3], ["X", 6], ["P", 4, 6],
 		["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
 	{"name": "SUNKEN COURT", "world": 0, "theme": 0, "par": 55.0, "steps": [
@@ -168,7 +176,7 @@ const LEVELS := [
 		["G", 2.5], ["P", 4, 6], ["X", 6], ["E", 4], ["Y", 5], ["F", 3], ["P", 4, 8]]},
 	{"name": "ABYSS GATE", "world": 4, "theme": 7, "par": 65.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["J"], ["Q", 5], ["P", 4, 6, 2.0], ["O", 0, 6], ["P", 4, 8]]},
-	{"name": "TREASURE SANCTUM", "world": 4, "theme": 3, "par": 70.0, "treasure": true, "steps": [
+	{"name": "TREASURE SANCTUM", "world": 4, "theme": 8, "par": 70.0, "treasure": true, "steps": [
 		["G", 2.5], ["P", 4, 6], ["C", 3.5], ["W", 2], ["G", 2.5], ["P", 4, 4],
 		["D", 2, 6], ["G", 2.5], ["P", 4, 10]]},
 ]
@@ -989,10 +997,43 @@ func _sand(w: float, l: float) -> void:
 	mi.mesh = bm
 	mi.position = body.position
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(theme["grass"]).darkened(0.18)
+	# W4C-fix: sinking sand must be readable at a glance (visual critic blocker).
+	# Fixed warm sand color (theme-independent) + a raised inner sand mound and
+	# corner posts as telegraph, so players can see "this pad sinks" before
+	# stepping on it. Orientation-independent (no dir-dependent rim math).
+	mat.albedo_color = Color(0.87, 0.72, 0.42)
 	mat.roughness = 1.0
 	mi.material_override = mat
 	body.add_child(mi)
+	# Raised inner mound: smaller box on top, slightly darker - reads as a sand pile.
+	var mound := MeshInstance3D.new()
+	var mbm := BoxMesh.new()
+	var mound_size := size
+	mound_size.x = maxf(size.x - 0.5, 0.3)
+	mound_size.z = maxf(size.z - 0.5, 0.3)
+	mound_size.y = 0.12
+	mbm.size = mound_size
+	mound.mesh = mbm
+	var mound_mat := StandardMaterial3D.new()
+	mound_mat.albedo_color = Color(0.78, 0.62, 0.34)
+	mound_mat.roughness = 1.0
+	mound.material_override = mound_mat
+	mound.position = body.position + Vector3(0, THICK / 2.0 + 0.06, 0)
+	add_child(mound)
+	# Corner posts: 4 small dark posts at the pad corners (visual telegraph).
+	var post_mat := StandardMaterial3D.new()
+	post_mat.albedo_color = Color(0.45, 0.33, 0.16)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var post := MeshInstance3D.new()
+			var pbm := BoxMesh.new()
+			pbm.size = Vector3(0.16, 0.3, 0.16)
+			post.mesh = pbm
+			post.material_override = post_mat
+			post.position = body.position + Vector3(
+				sx * (size.x / 2.0 - 0.12), THICK / 2.0 + 0.15,
+				sz * (size.z / 2.0 - 0.12))
+			add_child(post)
 	add_child(body)
 	sands.append(body)
 	nav.append({"pos": center + Vector3(0, 0.6, 0), "kind": "sand", "ref": null})
@@ -1432,18 +1473,77 @@ func _build_finish_gate(pad_top_center: Vector3) -> void:
 	area.add_child(col)
 	area.body_entered.connect(_on_goal_entered)
 	add_child(area)
+	var is_treasure := bool(cfg.get("treasure", false))
 	for px in [-2.8, 2.8]:
 		var pillar := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.6, 4.0, 0.6)
 		pillar.mesh = bm
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(1.0, 0.8, 0.2)
-		mat.emission_enabled = true
-		mat.emission = Color(0.4, 0.3, 0.05)
+		if is_treasure:
+			mat.albedo_color = Color(1.0, 0.85, 0.25)
+			mat.emission_enabled = true
+			mat.emission = Color(0.9, 0.6, 0.1)
+			mat.emission_energy_multiplier = 1.6
+		else:
+			mat.albedo_color = Color(1.0, 0.8, 0.2)
+			mat.emission_enabled = true
+			mat.emission = Color(0.4, 0.3, 0.05)
 		pillar.material_override = mat
 		pillar.position = pad_top_center + Vector3(px, 2.0, 0)
 		add_child(pillar)
+	# W4C-fix: treasure finale gets gold dressing (visual critic blocker) -
+	# a treasure pile + warm golden light so the 30-chamber payoff reads as
+	# special, not a generic finish gate.
+	if is_treasure:
+		_build_treasure_decor(pad_top_center)
+
+
+func _build_treasure_decor(pad_top_center: Vector3) -> void:
+	# Treasure pile: stacked gold boxes + a few gem spheres around the goal.
+	var gold_mat := StandardMaterial3D.new()
+	gold_mat.albedo_color = Color(1.0, 0.78, 0.15)
+	gold_mat.metallic = 0.8
+	gold_mat.roughness = 0.25
+	gold_mat.emission_enabled = true
+	gold_mat.emission = Color(0.5, 0.35, 0.05)
+	gold_mat.emission_energy_multiplier = 0.8
+	var gem_mat := StandardMaterial3D.new()
+	gem_mat.albedo_color = Color(0.9, 0.2, 0.3)
+	gem_mat.emission_enabled = true
+	gem_mat.emission = Color(0.6, 0.1, 0.15)
+	gem_mat.emission_energy_multiplier = 1.0
+	# Central pile: 3 stacked boxes shrinking upward.
+	var pile_sizes := [Vector3(1.6, 0.5, 1.6), Vector3(1.1, 0.45, 1.1), Vector3(0.6, 0.4, 0.6)]
+	var y := pad_top_center.y + 0.25
+	for s in pile_sizes:
+		var box := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = s
+		box.mesh = bm
+		box.material_override = gold_mat
+		box.position = pad_top_center + Vector3(0, y, 0)
+		add_child(box)
+		y += s.y
+	# Scattered gems around the pile.
+	for i in range(5):
+		var ang := TAU * float(i) / 5.0
+		var gem := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.16
+		sm.height = 0.32
+		gem.mesh = sm
+		gem.material_override = gem_mat
+		gem.position = pad_top_center + Vector3(cos(ang) * 1.4, 0.35, sin(ang) * 1.4)
+		add_child(gem)
+	# Warm golden light over the treasure.
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.82, 0.4)
+	light.omni_range = 9.0
+	light.light_energy = 1.4
+	light.shadow_enabled = false
+	light.position = pad_top_center + Vector3(0, 3.0, 0)
+	add_child(light)
 
 
 ## Kenney Starter Kit decorations (CC0): grass tufts on pads, clouds above.

@@ -7,7 +7,7 @@ extends Node
 ##   - unique chamber names
 ##   - every chamber par > 0 and >= 6 steps
 ##   - every chamber world in [0, WORLD_COUNT), theme in [0, THEMES.size())
-##   - THEMES.size() == 8 (4 original + CRYPT/OASIS/SKY/ABYSS)
+##   - THEMES.size() == 9 (4 original + CRYPT/OASIS/SKY/ABYSS + TREASURE)
 ##   - relic ids: relic1..relic6, each referenced exactly once across LEVELS
 ##   - RELICS_NEEDED == 6 == distinct relic count
 ##   - exactly one treasure chamber, at the LAST index, in the last wing
@@ -80,8 +80,8 @@ func _ready() -> void:
 	_expect(Game.PER_WORLD == 6, "Game.PER_WORLD==6 (got %d)" % Game.PER_WORLD)
 	_expect(Game.WORLD_COUNT * Game.PER_WORLD == Game.LEVEL_COUNT,
 		"WORLD_COUNT*PER_WORLD==LEVEL_COUNT (%d*%d==%d)" % [Game.WORLD_COUNT, Game.PER_WORLD, Game.LEVEL_COUNT])
-	_expect(LevelGen.THEMES.size() == 8,
-		"THEMES.size()==8 (got %d)" % LevelGen.THEMES.size())
+	_expect(LevelGen.THEMES.size() == 9,
+		"THEMES.size()==9 (got %d)" % LevelGen.THEMES.size())
 
 	# Unique names.
 	var seen := {}
