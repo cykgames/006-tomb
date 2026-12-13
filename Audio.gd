@@ -1,8 +1,15 @@
 extends Node
-## SFX pool + looping chiptune BGM. All streams procedural (res://audio/*.wav).
+## SFX pool + procedural BGM hookup. SFX streams are procedural
+## (res://audio/*.wav). W4C: the old looping bgm.wav is gone; music is
+## synthesised by the Music autoload (autoload/music.gd), which polls the
+## scene + Game.level_index and crossfades menu/wing/treasure tracks.
+## start_bgm()/stop_bgm() keep their old signatures for Main.gd
+## compatibility: start_bgm nudges the Music poller, stop_bgm is a no-op
+## (the poller owns track selection now).
+
+signal sfx_played(sound_name: String)
 
 var _players := {}
-var _bgm: AudioStreamPlayer
 var _enabled := true
 
 
@@ -14,11 +21,6 @@ func _ready() -> void:
 		p.volume_db = -15.0  # user 2026-11-20: too loud; -10dB ~= half loudness
 		add_child(p)
 		_players[key] = p
-	_bgm = AudioStreamPlayer.new()
-	_bgm.stream = load("res://audio/bgm.wav")
-	_bgm.volume_db = -23.0
-	_bgm.finished.connect(_on_bgm_finished)
-	add_child(_bgm)
 
 
 func play(key: String) -> void:
@@ -27,18 +29,19 @@ func play(key: String) -> void:
 	var p: AudioStreamPlayer = _players.get(key)
 	if p:
 		p.play()
+	# Ducking hook: the Music autoload lowers music gain while SFX fire.
+	sfx_played.emit(key)
 
 
 func start_bgm() -> void:
-	if _enabled and not _bgm.playing:
-		_bgm.play()
+	# Music is autoload-driven (poller); just force an immediate refresh so
+	# the right track is up as soon as a run starts.
+	var music := get_node_or_null("/root/Music")
+	if music != null and music.has_method("refresh"):
+		music.call("refresh")
 
 
 func stop_bgm() -> void:
-	if _bgm:
-		_bgm.stop()
-
-
-func _on_bgm_finished() -> void:
-	if _enabled:
-		_bgm.play()
+	# No-op: track selection belongs to the Music autoload poller. Kept for
+	# signature compatibility with older callers.
+	pass

@@ -296,3 +296,70 @@ W4A3 fixes on top of W4A2:
 Repro (per-chamber): `Godot_v4.7.2-stable_win64_console.exe --headless
 --fixed-fps 60 --path . res://tools/test_w4_runner.tscn -- mode=clear
 start=<N> count=1 fall_debug=1 lava_debug=1` (note `-- key=value` syntax).
+---
+
+## W4C — Procedural music (autoload/music.gd), 2026-12-13
+
+Replaced the single looping `audio/bgm.wav` with 7 real-time
+synthesised tracks (`AudioStreamGenerator` 22050 Hz, recipe-based
+sequencer: lead/bass/arp voices + drums, 32-step patterns, soft
+saturation). Pattern reference: 002-obby `autoload/music.gd` (b4c6a20).
+
+### Tracks + mapping (poller: scene path + Game.level_index, 0.25 s)
+
+| Track | Where | Mood / params |
+|-------|-------|---------------|
+| `menu_theme` | LevelSelect (any non-Main scene) | calm D-dorian 84bpm, triangle lead |
+| `tomb_theme` | wing 0 THE TOMB (world 0) | mysterious A-minor 96bpm, square lead, saw drone bass |
+| `crypt_theme` | wing 1 THE CRYPT (world 1) | eerie E-phrygian 70bpm, long saw pads, sparse |
+| `oasis_theme` | wing 2 THE OASIS (world 2) | bright G-major 120bpm, bouncy square arp |
+| `sky_theme` | wing 3 THE SKY VAULT (world 3) | airy C-lydian 88bpm, high sine voices |
+| `abyss_theme` | wing 4 THE ABYSS (world 4) | driving F-harmonic-minor 142bpm, 16th arp pulse |
+| `treasure_finale` | chamber 29 TREASURE SANCTUM (`treasure: true`) | triumphant Bb-major 126bpm, fanfare arp |
+
+Chamber -> track uses each chamber's `world` field (chambers are
+interleaved across wings in LEVELS, so `level_index / PER_WORLD` would
+be wrong). Crossfade 0.7 s between tracks (two channels, tweened
+volume_db).
+
+### Ducking + persistence + headless
+
+- **Ducking**: `Audio.gd` emits new `sfx_played(sound_name)` signal on
+  every `play()`; Music autoload lazily hooks the in-scene `Audio`
+  node, drops music gain to 0.5 on SFX, recovers at 1.5/s.
+- **Audio.gd**: bgm.wav player removed; `start_bgm()` kept for Main.gd
+  (delegates to `Music.refresh()`), `stop_bgm()` kept as no-op.
+  SFX pool untouched.
+- **Volume**: persisted in `user://tomb_music.cfg` (own ConfigFile;
+  Game.gd untouched). Default -8 dB.
+- **Headless guard**: `DisplayServer.get_name() == "headless"` -> no
+  AudioStreamPlayer created, nothing pushed to a device; mapping logic
+  still runs so tests can verify resolution.
+- **project.godot**: only the `[autoload]` Music registration line added.
+
+### Tests + boot (W4C)
+
+- `tools/test_music_map.tscn` RED (pre-implementation): FAIL,
+  `/root/Music autoload missing` -> `W4C_RED_music.log`.
+- `tools/test_music_map.tscn` GREEN: **MUSIC_MAP_TEST_PASS** (>=7
+  tracks, menu/treasure exist, 5 wings distinct, all 30 chambers resolve,
+  treasure chamber -> finale track, no identical param sets) ->
+  `W4C_GREEN_music.log`.
+- Sweep mode (`-- sweep`): menu + 5 wings + treasure all resolve and
+  play_track headless-safe -> `W4C_map_sweep.log` (SWEEP_OK).
+- Headless boot `Main.tscn --quit-after 180` -> 0 script errors ->
+  `W4C_boot.log`.
+- Regression: `test_w4_count.tscn` still W4COUNT_PASS. Note:
+  `test_themes.tscn` FAILs on this tree but is **pre-existing** (last
+  touched 9d53fe2, asserts the old 6-chamber theme rotation; W4A changed
+  chambers without updating it; file is off-limits for W4C).
+
+### Logs (D:\cykagent-artifacts\games_expand_20261213\logs\)
+
+- `W4C_RED_music.log` — RED: MUSIC_MAP_TEST_FAIL count=1 (no autoload)
+- `W4C_GREEN_music.log` — GREEN: MUSIC_MAP_TEST_PASS
+- `W4C_map_sweep.log` — SWEEP_OK, all 7 tracks resolve
+- `W4C_boot.log` — clean headless boot (0 script errors)
+
+Repro: `Godot_v4.7.2-stable_win64_console.exe --headless --path .
+res://tools/test_music_map.tscn [-- sweep]`.
