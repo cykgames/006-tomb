@@ -372,3 +372,65 @@ res://tools/test_music_map.tscn [-- sweep]`.
 - 驗證：30/30 CLEAR_PASS（`W4FIX_clear30.log`）、4 測試 GREEN（`W4FIX_test_*.log`）、relics 6/6、save hash 不變。
 - 票檔：`D:\cykagent-artifacts\games_expand_20261213\logs\W4_critique_*.md` / `W4_review_*.md`。
 - 非阻塞 OPEN：bot wait-point 幾何（L5/L9/L24/L26/L27 falls，bot artifact）、treasure pile y double-add latent、sand decor 穿模 by-design、LevelSelect/HUD wing 標籤 interleaved 誤標。
+
+## W5A — Visual polish (particles, material detail, lighting accents), 2026-12-13
+
+畫面細緻化 ONLY — no gameplay/nav/save/mechanic changes. Single file:
+`LevelGen.gd` (+202/-7). All additions are visual-only MeshInstance3D /
+GPUParticles3D / material tweaks; nav, collision, timing, save untouched.
+
+### What was added
+
+- **THEMES**: per-theme `accent` color + `sun_energy` (per-wing light tuning;
+  `_build_light` now reads `theme.get("sun_energy", 1.1)`).
+- **Particles** (`_make_fx` helper, GPUParticles3D + ParticleProcessMaterial,
+  <=24 particles/emitter, unshaded emissive StandardMaterial3D, alpha
+  color-ramp fade, shadows off):
+  - Torch embers (6/torch, TOMB/CRYPT/ABYSS), dust motes (20/chamber, all),
+    gas bubbles (10/vent, emitting ONLY while gas active — telegraph stays
+    honest, toggled in `_physics_process`), sand grains (12/sand pad),
+    treasure sparkles (12, finale).
+- **Geometry/material detail**:
+  - Torch brazier bowl accent under each flame.
+  - TOMB chamber: accent trim band mid-wall + floor-edge trim strips +
+    pulsing rune slabs on inner column faces (shared `rune_mat`).
+  - CRYPT/ABYSS: `_build_rune_stones()` — small emissive rune stones on the
+    pad edge (opposite the torches), shared pulsing material.
+- **Lighting detail**:
+  - Shared torch flame material flicker (single material update/frame).
+  - Rune pulse (slow sine), treasure gold shimmer (emission oscillation) +
+    warm light pulse. All cheap scalar writes in `_physics_process`.
+
+### Perf budget (mobile)
+
+- StandardMaterial3D only; every emitter <=24 particles (constraint <64).
+- Worst-case chamber: ~10 emitters (dust + ~5 torch embers + gas/sand/treasure)
+  => ~10 extra draw calls, negligible particle count.
+- No new shadow casters; particles `cast_shadow=OFF`, lights `shadow_enabled=false`.
+
+### Verification (all GREEN, logs in D:\cykagent-artifacts\games_expand_20261213\logs\)
+
+- Headless boot `Main.tscn --quit-after 180` -> 0 script errors, 0 warnings
+  (`W5A_006_boot.log`).
+- `test_w4_count.tscn` -> W4COUNT_PASS (`W5A_006_test_count.log`).
+- `test_w4_migration.tscn` -> W4MIG_PASS (`W5A_006_test_migration.log`).
+- `test_themes.tscn` -> TEST_THEMES PASS (`W5A_006_test_themes.log`).
+- `test_music_map.tscn` -> MUSIC_MAP_TEST_PASS (`W5A_006_test_music.log`).
+- Full 30/30 clear sweep -> all CLEAR_PASS, relics 6/6, save hash unchanged,
+  falls=17 (identical to W4A3 baseline) (`W5A_006_clear30.log`).
+
+### Web sources
+
+- GPUParticles3D / ParticleProcessMaterial API:
+  https://docs.godotengine.org/en/stable/classes/class_gpuparticles3d.html
+  (emission shape/velocity/gravity live on ParticleProcessMaterial, not on
+  GPUParticles3D — first boot caught this as a parse error, fixed).
+
+### Notes / OPEN
+
+- `test_themes.tscn` was flagged pre-existing-FAIL in the W4C checkpoint, but
+  it is GREEN on this tree (updated in 1e582c2); baseline re-confirmed before
+  changes (`W5A_006_baseline_*.log`).
+- Godot 4.7.2 toolchain present on this machine (contrary to the 2026-12-12
+  camera-orbit checkpoint note) — boot + sweep actually executed, not just
+  static verification.

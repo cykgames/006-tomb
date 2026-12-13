@@ -25,6 +25,7 @@ const THEMES := [
 		"stone": Color(0.62, 0.52, 0.36), "mover_col": Color(0.55, 0.42, 0.26),
 		"sky_top": Color(0.05, 0.04, 0.08), "sky_horizon": Color(0.28, 0.20, 0.12),
 		"sun": Color(1.0, 0.78, 0.45), "sun_rot": Vector3(-55, -25, 0),
+		"accent": Color(1.0, 0.72, 0.32), "sun_energy": 1.0,
 	},
 	{
 		"name": "CANYON",
@@ -32,6 +33,7 @@ const THEMES := [
 		"stone": Color(0.70, 0.45, 0.28), "mover_col": Color(0.45, 0.30, 0.55),
 		"sky_top": Color(0.85, 0.45, 0.25), "sky_horizon": Color(0.95, 0.72, 0.45),
 		"sun": Color(1.0, 0.80, 0.55), "sun_rot": Vector3(-35, -45, 0),
+		"accent": Color(1.0, 0.58, 0.28), "sun_energy": 1.15,
 	},
 	{
 		"name": "FROST",
@@ -39,6 +41,7 @@ const THEMES := [
 		"stone": Color(0.60, 0.70, 0.82), "mover_col": Color(0.30, 0.65, 0.80),
 		"sky_top": Color(0.10, 0.14, 0.30), "sky_horizon": Color(0.35, 0.45, 0.65),
 		"sun": Color(0.75, 0.85, 1.0), "sun_rot": Vector3(-60, 20, 0),
+		"accent": Color(0.55, 0.82, 1.0), "sun_energy": 1.1,
 	},
 	{
 		"name": "VOLCANO",
@@ -46,6 +49,7 @@ const THEMES := [
 		"stone": Color(0.40, 0.28, 0.28), "mover_col": Color(0.95, 0.45, 0.10),
 		"sky_top": Color(0.12, 0.04, 0.07), "sky_horizon": Color(0.65, 0.22, 0.10),
 		"sun": Color(1.0, 0.60, 0.30), "sun_rot": Vector3(-40, -20, 0),
+		"accent": Color(1.0, 0.42, 0.12), "sun_energy": 1.05,
 	},
 	{
 		"name": "CRYPT",
@@ -54,6 +58,7 @@ const THEMES := [
 		"sky_top": Color(0.02, 0.04, 0.03), "sky_horizon": Color(0.10, 0.16, 0.12),
 		"sun": Color(0.65, 0.85, 0.70), "sun_rot": Vector3(-50, 15, 0),
 		"ambient": 0.55, "fog": 0.012,
+		"accent": Color(0.45, 0.92, 0.55), "sun_energy": 0.85,
 	},
 	{
 		"name": "OASIS",
@@ -62,6 +67,7 @@ const THEMES := [
 		"sky_top": Color(0.30, 0.62, 0.88), "sky_horizon": Color(0.68, 0.86, 0.90),
 		"sun": Color(1.0, 0.95, 0.80), "sun_rot": Vector3(-45, -30, 0),
 		"ambient": 0.7, "fog": 0.004,
+		"accent": Color(0.30, 0.88, 0.80), "sun_energy": 1.2,
 	},
 	{
 		"name": "SKY",
@@ -70,6 +76,7 @@ const THEMES := [
 		"sky_top": Color(0.36, 0.56, 0.92), "sky_horizon": Color(0.78, 0.87, 0.98),
 		"sun": Color(1.0, 1.0, 0.95), "sun_rot": Vector3(-70, 10, 0),
 		"ambient": 0.75, "fog": 0.003,
+		"accent": Color(0.85, 0.90, 1.0), "sun_energy": 1.25,
 	},
 	{
 		"name": "ABYSS",
@@ -78,6 +85,7 @@ const THEMES := [
 		"sky_top": Color(0.01, 0.01, 0.04), "sky_horizon": Color(0.09, 0.04, 0.16),
 		"sun": Color(0.60, 0.40, 0.90), "sun_rot": Vector3(-65, -10, 0),
 		"ambient": 0.5, "fog": 0.014,
+		"accent": Color(0.72, 0.42, 1.0), "sun_energy": 0.8,
 	},
 	{
 		"name": "TREASURE",
@@ -86,6 +94,7 @@ const THEMES := [
 		"sky_top": Color(0.16, 0.10, 0.04), "sky_horizon": Color(0.85, 0.62, 0.25),
 		"sun": Color(1.0, 0.88, 0.55), "sun_rot": Vector3(-50, -30, 0),
 		"ambient": 0.8, "fog": 0.006,
+		"accent": Color(1.0, 0.80, 0.30), "sun_energy": 1.3,
 	},
 ]
 
@@ -215,6 +224,11 @@ var _last_gap := 0.0              # W4A3: distance of the most recent G step (0 
                                   # flood wait point backs up by this so it sits on solid
                                   # ground even when a gap precedes the flood (VOID BRIDGE).
 var torch_lights: Array = []      # tomb torch OmniLights (flicker in _physics_process)
+# W5A visual polish (visual-only; no gameplay/nav/save impact):
+var flame_mat: StandardMaterial3D  # shared torch flame material (energy flicker)
+var rune_mat: StandardMaterial3D   # shared rune/accent material (slow pulse)
+var treasure_mats: Array = []      # treasure materials (gold shimmer)
+var treasure_lights: Array = []    # treasure OmniLights (warm pulse)
 
 signal finished(final_time: float)
 signal coin_taken(pos: Vector3)
@@ -234,6 +248,7 @@ func _ready() -> void:
 	_build_theme_props()
 	_build_background()
 	_build_light()
+	_build_dust()
 	kill_y = _min_top - 12.0
 
 
@@ -962,6 +977,14 @@ func _gas(d: float) -> void:
 		gmat.roughness = 0.5
 		grate.material_override = gmat
 		add_child(grate)
+	# W5A: green bubble accents over the vent, emitting ONLY while the gas is
+	# active (toggled in _physics_process) so the telegraph stays honest.
+	var fx := _make_fx(10, center + Vector3(0, 0.3, 0),
+			Color(0.5, 0.9, 0.4, 0.8), 1.4, 0.7, 1.3, true, 0.25,
+			Vector3(1.5, 0.1, 1.5), 18.0)
+	fx.emitting = false
+	g["fx"] = fx
+	add_child(fx)
 	_cursor += dir * d
 
 
@@ -1034,6 +1057,12 @@ func _sand(w: float, l: float) -> void:
 				sx * (size.x / 2.0 - 0.12), THICK / 2.0 + 0.15,
 				sz * (size.z / 2.0 - 0.12))
 			add_child(post)
+	# W5A: drifting sand grains over the pad (12 particles, always on --
+	# the pad is always dangerous; visual only).
+	add_child(_make_fx(12, body.position + Vector3(0, THICK / 2.0 + 0.5, 0),
+			Color(0.9, 0.76, 0.45, 0.85), 1.2, 0.1, 0.35, false, -0.6,
+			Vector3(maxf(size.x / 2.0 - 0.3, 0.2), 0.05, maxf(size.z / 2.0 - 0.3, 0.2)),
+			30.0))
 	add_child(body)
 	sands.append(body)
 	nav.append({"pos": center + Vector3(0, 0.6, 0), "kind": "sand", "ref": null})
@@ -1544,6 +1573,14 @@ func _build_treasure_decor(pad_top_center: Vector3) -> void:
 	light.shadow_enabled = false
 	light.position = pad_top_center + Vector3(0, 3.0, 0)
 	add_child(light)
+	# W5A: register for the shimmer/pulse animations in _physics_process.
+	treasure_mats.append(gold_mat)
+	treasure_mats.append(gem_mat)
+	treasure_lights.append(light)
+	# W5A: rising gold sparkle accents over the pile (12 particles).
+	add_child(_make_fx(12, pad_top_center + Vector3(0, 1.2, 0),
+			Color(1.0, 0.85, 0.4, 0.9), 1.8, 0.15, 0.45, true, 0.05,
+			Vector3(0.9, 0.25, 0.9), 35.0))
 
 
 ## Kenney Starter Kit decorations (CC0): grass tufts on pads, clouds above.
@@ -1557,10 +1594,12 @@ func _build_decorations() -> void:
 	if tname == "CRYPT":
 		# Sealed underground: green torches, no sky decor.
 		_build_torches(Color(0.5, 0.9, 0.6), Color(0.5, 0.9, 0.65))
+		_build_rune_stones()
 		return
 	if tname == "ABYSS":
 		# Sealed underground: violet glow torches, no sky decor.
 		_build_torches(Color(0.7, 0.4, 1.0), Color(0.65, 0.4, 0.95))
+		_build_rune_stones()
 		return
 	var cloud_scene: PackedScene = null
 	var grass_scene: PackedScene = null
@@ -1585,9 +1624,115 @@ func _build_decorations() -> void:
 			add_child(c)
 
 
+## W5A: small ambient particle accent. Mobile budget: every emitter uses
+## <=24 particles, one tiny BoxMesh draw pass, unshaded emissive material
+## with an alpha color ramp (fade-out). Visual only -- no collision, no
+## physics, no nav impact. Returns the emitter (caller parents it).
+func _make_fx(count: int, pos: Vector3, col: Color, lifetime: float,
+		vel_min: float, vel_max: float, up: bool, grav_y: float,
+		box := Vector3.ZERO, spread_deg := 25.0) -> GPUParticles3D:
+	var gp := GPUParticles3D.new()
+	gp.amount = count
+	gp.lifetime = lifetime
+	gp.emitting = true
+	gp.preprocess = 1.0   # pre-simulate so the accent is alive at first frame
+	var ppm := ParticleProcessMaterial.new()
+	ppm.direction = Vector3(0, 1.0 if up else -1.0, 0)
+	ppm.spread = spread_deg
+	ppm.initial_velocity_min = vel_min
+	ppm.initial_velocity_max = vel_max
+	ppm.gravity = Vector3(0, grav_y, 0)
+	ppm.damping_min = 0.1
+	ppm.damping_max = 0.4
+	if box != Vector3.ZERO:
+		ppm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		ppm.emission_box_extents = box
+	gp.process_material = ppm
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.07, 0.07, 0.07)
+	gp.draw_pass_1 = pm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 1.3
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([
+		Color(col.r, col.g, col.b, col.a), Color(col.r, col.g, col.b, 0.0)])
+	grad.offsets = PackedFloat32Array([0.0, 1.0])
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	# The ramp lives on the process material (particle vertex color); with
+	# vertex_color_use_as_albedo the ramp color+alpha becomes the fragment.
+	ppm.color_ramp = gt
+	gp.material_override = mat
+	gp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gp.position = pos
+	return gp
+
+
+## W5A: one low-count dust-mote emitter per chamber, drifting through the
+## course volume (theme accent tint). 20 particles, gravity-free.
+func _build_dust() -> void:
+	if nav.is_empty():
+		return
+	var lo := Vector3(INF, INF, INF)
+	var hi := Vector3(-INF, -INF, -INF)
+	for n in nav:
+		var p: Vector3 = n["pos"]
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var center := (lo + hi) / 2.0
+	var extents := (hi - lo) / 2.0 + Vector3(3.0, 2.0, 3.0)
+	var col: Color = theme.get("accent", Color(0.8, 0.75, 0.6))
+	col = Color(col.r * 0.6 + 0.4, col.g * 0.6 + 0.4, col.b * 0.6 + 0.4, 0.45)
+	add_child(_make_fx(20, center, col, 7.0, 0.03, 0.12, true, 0.0, extents, 180.0))
+
+
+## W5A: small emissive rune stones standing on the pad edge (opposite side
+## from the torches) for the sealed-feel wings CRYPT/ABYSS. Visual only,
+## no collision; shares the pulsing rune material.
+func _build_rune_stones() -> void:
+	var accent: Color = theme.get("accent", Color(0.5, 0.9, 0.6))
+	rune_mat = StandardMaterial3D.new()
+	rune_mat.albedo_color = accent.darkened(0.2)
+	rune_mat.roughness = 0.5
+	rune_mat.emission_enabled = true
+	rune_mat.emission = accent
+	rune_mat.emission_energy_multiplier = 0.9
+	for i in range(nav.size()):
+		if i % 3 != 1:
+			continue
+		var p: Vector3 = nav[i]["pos"]
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.35, 0.55, 0.14)
+		mi.mesh = bm
+		# nav y = pad-top + 0.6; stone half-height 0.275 -> sits on the pad.
+		mi.position = p + Vector3(-1.7, -0.32, 0.9)
+		mi.material_override = rune_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+
 ## Tomb torches: emissive flame posts along the path (visual only).
 ## CRYPT/ABYSS pass cooler flame/light colors (green / violet).
 func _build_torches(flame_col := Color(1.0, 0.6, 0.2), light_col := Color(1.0, 0.62, 0.28)) -> void:
+	# W5A: one shared flame material so the flicker animation costs a single
+	# material update per frame (instead of per-torch).
+	flame_mat = StandardMaterial3D.new()
+	flame_mat.albedo_color = flame_col
+	flame_mat.emission_enabled = true
+	flame_mat.emission = flame_col
+	flame_mat.emission_energy_multiplier = 2.0
+	var bowl_mat := StandardMaterial3D.new()
+	bowl_mat.albedo_color = Color(0.25, 0.20, 0.16)
+	bowl_mat.metallic = 0.6
+	bowl_mat.roughness = 0.5
 	for i in range(nav.size()):
 		if i % 2 != 0:
 			continue
@@ -1601,18 +1746,25 @@ func _build_torches(flame_col := Color(1.0, 0.6, 0.2), light_col := Color(1.0, 0
 		pm.albedo_color = Color(0.3, 0.22, 0.15)
 		pole.material_override = pm
 		add_child(pole)
+		# W5A: brazier bowl accent under the flame (geometry detail).
+		var bowl := MeshInstance3D.new()
+		var wm := BoxMesh.new()
+		wm.size = Vector3(0.44, 0.16, 0.44)
+		bowl.mesh = wm
+		bowl.position = p + Vector3(1.8, 0.80, 0.0)
+		bowl.material_override = bowl_mat
+		add_child(bowl)
 		var flame := MeshInstance3D.new()
 		var fm := BoxMesh.new()
 		fm.size = Vector3(0.3, 0.4, 0.3)
 		flame.mesh = fm
 		flame.position = p + Vector3(1.8, 0.95, 0.0)
-		var fmat := StandardMaterial3D.new()
-		fmat.albedo_color = flame_col
-		fmat.emission_enabled = true
-		fmat.emission = flame_col
-		fmat.emission_energy_multiplier = 2.0
-		flame.material_override = fmat
+		flame.material_override = flame_mat
 		add_child(flame)
+		# W5A: rising ember accents (6 particles, cheap).
+		add_child(_make_fx(6, flame.position + Vector3(0, 0.25, 0),
+				Color(flame_col.r, flame_col.g, flame_col.b, 0.9),
+				1.1, 0.35, 0.8, true, 0.15, Vector3.ZERO, 20.0))
 		# Real warm point light so torches pool light on the stone instead
 		# of being a glowing cube only. Shadows off (mobile perf budget).
 		var glow := OmniLight3D.new()
@@ -1668,6 +1820,39 @@ func _build_tomb_chamber() -> void:
 			_shell_box(Vector3(sx, wall_cy, p.z), Vector3(0.9, wall_h, 0.9), stone)
 			_shell_box(Vector3(sx, ceil_y - 0.4, p.z), Vector3(1.4, 0.8, 1.4), stone)
 		_shell_box(Vector3(0, ceil_y - 0.4, p.z), Vector3(8.7, 0.7, 0.9), stone)
+	# W5A: theme trim -- accent band mid-wall, floor-edge trim strips, and
+	# pulsing rune slabs on the inner column faces (shared rune material).
+	var accent: Color = theme.get("accent", Color(1.0, 0.72, 0.32))
+	var trim := StandardMaterial3D.new()
+	trim.albedo_color = accent.darkened(0.45)
+	trim.roughness = 0.8
+	trim.emission_enabled = true
+	trim.emission = accent.darkened(0.6)
+	trim.emission_energy_multiplier = 0.25
+	_shell_box(Vector3(-8.9, wall_cy, mid_z), Vector3(0.25, 0.5, len_z), trim)
+	_shell_box(Vector3(8.9, wall_cy, mid_z), Vector3(0.25, 0.5, len_z), trim)
+	_shell_box(Vector3(-8.5, floor_y + 0.1, mid_z), Vector3(0.5, 0.2, len_z), trim)
+	_shell_box(Vector3(8.5, floor_y + 0.1, mid_z), Vector3(0.5, 0.2, len_z), trim)
+	rune_mat = StandardMaterial3D.new()
+	rune_mat.albedo_color = accent
+	rune_mat.roughness = 0.5
+	rune_mat.emission_enabled = true
+	rune_mat.emission = accent
+	rune_mat.emission_energy_multiplier = 0.9
+	for i in range(nav.size()):
+		if i % 4 != 0:
+			continue
+		var p: Vector3 = nav[i]["pos"]
+		for sx in [-3.9, 3.9]:
+			var slab := MeshInstance3D.new()
+			var sbm := BoxMesh.new()
+			sbm.size = Vector3(0.12, 0.8, 0.45)
+			slab.mesh = sbm
+			# Inner column face (columns at +/-3.9, half-width 0.45).
+			slab.position = Vector3(sx - signf(sx) * 0.52, wall_cy + 1.5, p.z)
+			slab.material_override = rune_mat
+			slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(slab)
 
 
 func _shell_box(pos: Vector3, size: Vector3, mat: StandardMaterial3D) -> void:
@@ -1940,7 +2125,8 @@ func _build_light() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = theme["sun_rot"]
 	sun.light_color = theme["sun"]
-	sun.light_energy = 1.1
+	# W5A: per-wing light energy tuning (theme field; default keeps old look).
+	sun.light_energy = float(theme.get("sun_energy", 1.1))
 	sun.shadow_enabled = true
 	add_child(sun)
 	var env := WorldEnvironment.new()
@@ -1969,6 +2155,16 @@ func _physics_process(delta: float) -> void:
 	# Torch flicker (tomb only; the array is empty in other themes).
 	for i in range(torch_lights.size()):
 		torch_lights[i].light_energy = 2.6 + 0.5 * sin(time * 9.0 + float(i) * 1.7) + 0.2 * sin(time * 23.0 + float(i) * 3.1)
+	# W5A: shared flame flicker (one material update), rune pulse, treasure
+	# gold shimmer + warm light pulse. All cheap scalar writes.
+	if flame_mat != null:
+		flame_mat.emission_energy_multiplier = 2.0 + 0.55 * sin(time * 11.0) + 0.25 * sin(time * 27.0)
+	if rune_mat != null:
+		rune_mat.emission_energy_multiplier = 0.9 + 0.4 * sin(time * 1.6)
+	for tm in treasure_mats:
+		tm.emission_energy_multiplier = 0.8 + 0.35 * sin(time * 2.7)
+	for tl in treasure_lights:
+		tl.light_energy = 1.4 + 0.3 * sin(time * 2.1)
 	for m in movers:
 		var off: float = m["amp"] * sin(TAU * time / m["period"] + m["phase"])
 		m["body"].position = m["center"] + m["axis"] * off + Vector3(0, -THICK / 2.0, 0)
@@ -1998,6 +2194,9 @@ func _physics_process(delta: float) -> void:
 			g["is_on"] = on
 			g["col"].set_deferred("disabled", not on)
 			g["mat"].albedo_color.a = 0.42 if on else 0.0
+			# W5A: bubble accents follow the gas state (telegraph stays honest).
+			if g.has("fx"):
+				(g["fx"] as GPUParticles3D).emitting = on
 	for f in floods:
 		var wt := flood_water_top(f)
 		var pos := Vector3(float(f["cx"]), wt - 1.2, float(f["cz"]))
