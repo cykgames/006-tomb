@@ -2,10 +2,13 @@ extends Node
 ## Headless portrait layout smoke test for LevelSelect (no device needed).
 ## Forces a 1080x2400 portrait window, builds the menu UI explicitly (the
 ## normal _ready skips it in headless), then asserts every button is fully
-## on-screen, >=120 screen px tall, and content covers >=45% of the height.
+## on-screen when scrolled into view, >=120 screen px tall, and content
+## covers >=45% of the height.
+## Since the 30-chamber expansion (W4A) the menu lives in a ScrollContainer,
+## so vertical containment is asserted against the scroll content rect
+## (scroll-invariant) -- buttons below the fold are legitimately outside the
+## viewport until scrolled to.
 ## Run: Godot_v4.7.2-stable_win64_console.exe --headless --path . res://tools/test_level_select.tscn
-
-const EXPECT_COUNT := 6
 
 var _fails := 0
 
@@ -14,6 +17,15 @@ func _expect(cond: bool, what: String) -> void:
 	if not cond:
 		_fails += 1
 		print("LAYOUT_FAIL: ", what)
+
+
+func _find_scroll(n: Node) -> ScrollContainer:
+	var p := n.get_parent()
+	while p != null:
+		if p is ScrollContainer:
+			return p
+		p = p.get_parent()
+	return null
 
 
 func _ready() -> void:
@@ -32,15 +44,27 @@ func _ready() -> void:
 	var buttons: Array = []
 	var labels: Array = []
 	_collect(sel, buttons, labels)
-	_expect(buttons.size() == EXPECT_COUNT, "button count %d != %d" % [buttons.size(), EXPECT_COUNT])
+	var expect_count: int = Game.LEVEL_COUNT
+	_expect(buttons.size() == expect_count, "button count %d != %d" % [buttons.size(), expect_count])
 	var union := Rect2()
 	var first := true
 	for b in buttons:
 		var r: Rect2 = b.get_global_rect()
 		var tag: String = b.text.split("\n")[0]
 		_expect(r.position.x >= -0.5 and r.end.x <= vr.x + 0.5, "button %s inside width (%s)" % [tag, r])
-		_expect(r.position.y >= -0.5 and r.end.y <= vr.y + 0.5, "button %s inside height (%s)" % [tag, r])
 		_expect(r.size.y * scale_x >= 120.0, "button %s >=120px tall (%.0f)" % [tag, r.size.y * scale_x])
+		# Scrollable menu: a button below the fold is legitimately outside
+		# the viewport until scrolled to, so containment is checked against
+		# the scroll content rect (scroll-invariant: button and content move
+		# together with the scroll offset).
+		var sc := _find_scroll(b)
+		var content := sc.get_child(0) as Control if sc != null else null
+		if content != null:
+			var cy := r.position.y - content.get_global_rect().position.y
+			_expect(cy >= -0.5 and cy + r.size.y <= content.size.y + 0.5,
+				"button %s inside scroll content (dy=%.0f h=%.0f content=%.0f)" % [tag, cy, r.size.y, content.size.y])
+		else:
+			_expect(r.position.y >= -0.5 and r.end.y <= vr.y + 0.5, "button %s inside height (%s)" % [tag, r])
 	for c in buttons + labels:
 		var r2: Rect2 = c.get_global_rect()
 		union = r2 if first else union.merge(r2)
