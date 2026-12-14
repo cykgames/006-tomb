@@ -59,6 +59,19 @@ const WING_TRACKS: Array[StringName] = [
 	&"abyss_theme",
 ]
 
+## W1 theme expansion: chambers whose LevelGen theme has a dedicated track
+## play that track instead of their wing track (treasure still wins).
+const THEME_TRACKS: Dictionary = {
+	&"SKYCITY": &"skycity_theme",
+	&"SNOW": &"snow_theme",
+	&"DESERT": &"desert_theme",
+	&"SPACE": &"space_theme",
+	&"CYBER": &"cyber_theme",
+	&"ALPINE": &"alpine_theme",
+	&"JUNGLE": &"jungle_theme",
+	&"GRANDHALL": &"grandhall_theme",
+}
+
 ## Drum step bit flags.
 const DRUM_KICK := 1
 const DRUM_SNARE := 2
@@ -141,6 +154,79 @@ static var TRACKS: Dictionary = {
 		"bass_wave": 1, "bass_tau": 0.35, "bass_amp": 0.17, "bass_oct": 0,
 		"arp_wave": 1, "arp_tau": 0.25, "arp_amp": 0.07, "arp_oct": 2, "arp_rate": 2,
 		"drums": "k.h.s.h.k.h.s.hh",
+	},
+	# --- W1 theme expansion tracks (one per new theme) ---
+	&"skycity_theme": {
+		"tempo": 104.0, "scale": "lydian", "root": 67,
+		"progression": [0, 4, 5, 3],
+		"lead_wave": 3, "lead_tau": 0.8, "lead_amp": 0.12,
+		"lead_oct": 1, "lead_seed": 113, "lead_density": 0.5,
+		"bass_wave": 3, "bass_tau": 0.7, "bass_amp": 0.14, "bass_oct": -1,
+		"arp_wave": 1, "arp_tau": 0.25, "arp_amp": 0.05, "arp_oct": 2, "arp_rate": 2,
+		"drums": "....h...h.k.h...",
+	},
+	&"snow_theme": {
+		"tempo": 72.0, "scale": "minor", "root": 58,
+		"progression": [0, 5, 3, 4],
+		"lead_wave": 1, "lead_tau": 1.3, "lead_amp": 0.11,
+		"lead_oct": 1, "lead_seed": 127, "lead_density": 0.35,
+		"bass_wave": 3, "bass_tau": 1.1, "bass_amp": 0.15, "bass_oct": -1,
+		"arp_wave": 3, "arp_tau": 0.5, "arp_amp": 0.04, "arp_oct": 2, "arp_rate": 4,
+		"drums": "k.......h.......",
+	},
+	&"desert_theme": {
+		"tempo": 112.0, "scale": "phrygian", "root": 55,
+		"progression": [0, 1, 0, 6],
+		"lead_wave": 0, "lead_tau": 0.3, "lead_amp": 0.13,
+		"lead_oct": 0, "lead_seed": 131, "lead_density": 0.6,
+		"bass_wave": 2, "bass_tau": 0.25, "bass_amp": 0.16, "bass_oct": -1,
+		"arp_wave": 0, "arp_tau": 0.15, "arp_amp": 0.05, "arp_oct": 1, "arp_rate": 2,
+		"drums": "k.h.k.h.k.h.s.h.",
+	},
+	&"space_theme": {
+		"tempo": 90.0, "scale": "dorian", "root": 48,
+		"progression": [0, 3, 4, 3],
+		"lead_wave": 3, "lead_tau": 1.5, "lead_amp": 0.10,
+		"lead_oct": 0, "lead_seed": 137, "lead_density": 0.3,
+		"bass_wave": 2, "bass_tau": 1.0, "bass_amp": 0.16, "bass_oct": -2,
+		"arp_wave": 1, "arp_tau": 0.6, "arp_amp": 0.04, "arp_oct": 1, "arp_rate": 4,
+		"drums": "k......h......h.",
+	},
+	&"cyber_theme": {
+		"tempo": 138.0, "scale": "harmonic_minor", "root": 51,
+		"progression": [0, 0, 5, 4],
+		"lead_wave": 2, "lead_tau": 0.25, "lead_amp": 0.13,
+		"lead_oct": 1, "lead_seed": 139, "lead_density": 0.7,
+		"bass_wave": 0, "bass_tau": 0.2, "bass_amp": 0.17, "bass_oct": -1,
+		"arp_wave": 0, "arp_tau": 0.08, "arp_amp": 0.06, "arp_oct": 1, "arp_rate": 1,
+		"drums": "k.h.s.h.k.h.s.kh",
+	},
+	&"alpine_theme": {
+		"tempo": 96.0, "scale": "major", "root": 63,
+		"progression": [0, 4, 3, 5],
+		"lead_wave": 1, "lead_tau": 0.9, "lead_amp": 0.12,
+		"lead_oct": 1, "lead_seed": 149, "lead_density": 0.45,
+		"bass_wave": 1, "bass_tau": 0.8, "bass_amp": 0.14, "bass_oct": -1,
+		"arp_wave": 3, "arp_tau": 0.35, "arp_amp": 0.05, "arp_oct": 2, "arp_rate": 2,
+		"drums": "k...h...s...h...",
+	},
+	&"jungle_theme": {
+		"tempo": 118.0, "scale": "major", "root": 60,
+		"progression": [0, 3, 4, 5],
+		"lead_wave": 0, "lead_tau": 0.3, "lead_amp": 0.13,
+		"lead_oct": 0, "lead_seed": 151, "lead_density": 0.65,
+		"bass_wave": 1, "bass_tau": 0.3, "bass_amp": 0.16, "bass_oct": -1,
+		"arp_wave": 1, "arp_tau": 0.12, "arp_amp": 0.05, "arp_oct": 1, "arp_rate": 2,
+		"drums": "k.h.h.k.h.h.s.h.",
+	},
+	&"grandhall_theme": {
+		"tempo": 84.0, "scale": "major", "root": 65,
+		"progression": [0, 5, 3, 4],
+		"lead_wave": 2, "lead_tau": 1.1, "lead_amp": 0.11,
+		"lead_oct": 1, "lead_seed": 157, "lead_density": 0.4,
+		"bass_wave": 3, "bass_tau": 0.9, "bass_amp": 0.15, "bass_oct": -1,
+		"arp_wave": 1, "arp_tau": 0.4, "arp_amp": 0.05, "arp_oct": 2, "arp_rate": 4,
+		"drums": "k.......s.......",
 	},
 }
 
@@ -276,13 +362,21 @@ func track_for_wing(w: int) -> StringName:
 
 
 ## Track for chamber [param idx]: the treasure finale chamber (LevelGen
-## "treasure" flag) gets the dedicated finale track; everything else
-## follows its wing.
+## "treasure" flag) gets the dedicated finale track; chambers whose theme
+## has a dedicated W1 expansion track (THEME_TRACKS) play that track;
+## everything else follows its wing.
 func track_for_chamber(idx: int) -> StringName:
 	var i := clampi(idx, 0, LevelGen.LEVELS.size() - 1)
 	var cfg: Dictionary = LevelGen.LEVELS[i]
 	if bool(cfg.get("treasure", false)):
 		return TREASURE_TRACK
+	var theme_id := int(cfg.get("theme", 0))
+	if theme_id >= 0 and theme_id < LevelGen.THEMES.size():
+		var theme_name := String(LevelGen.THEMES[theme_id].get("name", ""))
+		if THEME_TRACKS.has(theme_name):
+			var t: StringName = THEME_TRACKS[theme_name]
+			if TRACKS.has(t):
+				return t
 	return track_for_wing(int(cfg.get("world", 0)))
 
 

@@ -1,6 +1,6 @@
 extends Node3D
 class_name LevelGen
-## Data-driven tomb course builder: 30 chambers in 5 wings, 8 themes — see
+## Data-driven tomb course builder: 30 chambers in 5 wings, 17 themes — see
 ## LEVELS (authoritative). A cursor walks a 4-direction path; step codes
 ## place pads/hazards/mechanisms. Static terrain: one StaticBody3D + chunked
 ## ArrayMesh (vertex colors).
@@ -97,6 +97,80 @@ const THEMES := [
 		"ambient": 0.8, "fog": 0.006,
 		"accent": Color(1.0, 0.80, 0.30), "sun_energy": 1.3,
 	},
+	# --- W1 theme expansion (indices 9-16): each gets a distinct
+	# environmental-geometry shell variant in InteriorShell.gd ---
+	{
+		"name": "SKYCITY",
+		"grass": Color(0.92, 0.90, 0.84), "dirt": Color(0.72, 0.68, 0.60),
+		"stone": Color(0.88, 0.86, 0.80), "mover_col": Color(0.95, 0.88, 0.65),
+		"sky_top": Color(0.35, 0.62, 0.95), "sky_horizon": Color(0.85, 0.92, 1.0),
+		"sun": Color(1.0, 0.97, 0.85), "sun_rot": Vector3(-65, 15, 0),
+		"ambient": 0.9, "fog": 0.002,
+		"accent": Color(1.0, 0.88, 0.55), "sun_energy": 1.3,
+	},
+	{
+		"name": "SNOW",
+		"grass": Color(0.93, 0.96, 1.0), "dirt": Color(0.62, 0.70, 0.82),
+		"stone": Color(0.75, 0.82, 0.92), "mover_col": Color(0.45, 0.72, 0.90),
+		"sky_top": Color(0.45, 0.58, 0.80), "sky_horizon": Color(0.82, 0.88, 0.96),
+		"sun": Color(0.90, 0.95, 1.0), "sun_rot": Vector3(-58, 30, 0),
+		"ambient": 0.85, "fog": 0.008,
+		"accent": Color(0.60, 0.85, 1.0), "sun_energy": 1.1,
+	},
+	{
+		"name": "DESERT",
+		"grass": Color(0.90, 0.78, 0.50), "dirt": Color(0.76, 0.58, 0.34),
+		"stone": Color(0.82, 0.66, 0.42), "mover_col": Color(0.70, 0.45, 0.25),
+		"sky_top": Color(0.40, 0.60, 0.90), "sky_horizon": Color(0.95, 0.85, 0.62),
+		"sun": Color(1.0, 0.92, 0.70), "sun_rot": Vector3(-70, -15, 0),
+		"ambient": 0.85, "fog": 0.003,
+		"accent": Color(1.0, 0.75, 0.35), "sun_energy": 1.35,
+	},
+	{
+		"name": "SPACE",
+		"grass": Color(0.35, 0.38, 0.45), "dirt": Color(0.20, 0.22, 0.28),
+		"stone": Color(0.45, 0.48, 0.55), "mover_col": Color(0.30, 0.75, 0.85),
+		"sky_top": Color(0.0, 0.0, 0.02), "sky_horizon": Color(0.03, 0.03, 0.08),
+		"sun": Color(0.80, 0.85, 1.0), "sun_rot": Vector3(-45, 40, 0),
+		"ambient": 0.35, "fog": 0.0,
+		"accent": Color(0.35, 0.85, 1.0), "sun_energy": 0.7,
+	},
+	{
+		"name": "CYBER",
+		"grass": Color(0.12, 0.12, 0.18), "dirt": Color(0.07, 0.07, 0.11),
+		"stone": Color(0.16, 0.16, 0.24), "mover_col": Color(0.90, 0.20, 0.65),
+		"sky_top": Color(0.02, 0.01, 0.06), "sky_horizon": Color(0.10, 0.03, 0.16),
+		"sun": Color(0.55, 0.45, 0.95), "sun_rot": Vector3(-60, -35, 0),
+		"ambient": 0.4, "fog": 0.010,
+		"accent": Color(0.20, 0.95, 0.95), "sun_energy": 0.75,
+	},
+	{
+		"name": "ALPINE",
+		"grass": Color(0.55, 0.62, 0.50), "dirt": Color(0.42, 0.40, 0.38),
+		"stone": Color(0.58, 0.58, 0.62), "mover_col": Color(0.85, 0.90, 0.98),
+		"sky_top": Color(0.25, 0.45, 0.85), "sky_horizon": Color(0.75, 0.85, 0.98),
+		"sun": Color(1.0, 0.98, 0.90), "sun_rot": Vector3(-62, 25, 0),
+		"ambient": 0.8, "fog": 0.004,
+		"accent": Color(0.70, 0.88, 1.0), "sun_energy": 1.25,
+	},
+	{
+		"name": "JUNGLE",
+		"grass": Color(0.30, 0.55, 0.25), "dirt": Color(0.30, 0.24, 0.14),
+		"stone": Color(0.42, 0.40, 0.30), "mover_col": Color(0.85, 0.65, 0.20),
+		"sky_top": Color(0.35, 0.60, 0.85), "sky_horizon": Color(0.70, 0.85, 0.70),
+		"sun": Color(1.0, 0.95, 0.75), "sun_rot": Vector3(-68, 5, 0),
+		"ambient": 0.7, "fog": 0.007,
+		"accent": Color(0.55, 0.95, 0.40), "sun_energy": 1.15,
+	},
+	{
+		"name": "GRANDHALL",
+		"grass": Color(0.70, 0.62, 0.50), "dirt": Color(0.45, 0.38, 0.30),
+		"stone": Color(0.78, 0.72, 0.62), "mover_col": Color(0.85, 0.70, 0.35),
+		"sky_top": Color(0.10, 0.08, 0.12), "sky_horizon": Color(0.55, 0.45, 0.35),
+		"sun": Color(1.0, 0.90, 0.70), "sun_rot": Vector3(-50, -20, 0),
+		"ambient": 0.75, "fog": 0.005,
+		"accent": Color(1.0, 0.82, 0.45), "sun_energy": 1.1,
+	},
 ]
 
 ## Steps: P=pad(w,l,dy) G=gap(d) L=lava(d) M=mover(d) B=bounce V=vanish(n)
@@ -132,28 +206,28 @@ const LEVELS := [
 	# --- Wing 1: THE CRYPT (scythes + gas) ---
 	{"name": "OSSUARY", "world": 1, "theme": 4, "par": 50.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["Y", 5], ["P", 4, 6], ["Y", 5], ["P", 4, 8]]},
-	{"name": "GAS HOLLOW", "world": 1, "theme": 4, "par": 55.0, "steps": [
+	{"name": "GAS HOLLOW", "world": 1, "theme": 15, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["E", 4], ["P", 4, 6], ["E", 4], ["P", 4, 8]]},
 	{"name": "BONE GALLERY", "world": 1, "theme": 4, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["Y", 5], ["E", 4], ["P", 4, 6],
 		["R", "relic4"], ["G", 3.0], ["P", 4, 8]]},
-	{"name": "CRYPT RUN", "world": 1, "theme": 4, "par": 60.0, "steps": [
+	{"name": "CRYPT RUN", "world": 1, "theme": 10, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["X", 6], ["P", 4, 4], ["Y", 5], ["F", 3], ["P", 4, 6],
 		["E", 4], ["P", 4, 8]]},
 	{"name": "SILENT NAVE", "world": 1, "theme": 4, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["E", 3], ["P", 4, 4], ["E", 3], ["P", 4, 6], ["Y", 5], ["P", 4, 8]]},
-	{"name": "CATACOMB GAP", "world": 1, "theme": 4, "par": 55.0, "steps": [
+	{"name": "CATACOMB GAP", "world": 1, "theme": 14, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["G", 3.0], ["P", 4, 6], ["X", 6],
 		["G", 3.0], ["P", 4, 8]]},
 	# --- Wing 2: THE OASIS (sand + flood) ---
 	{"name": "PALM SHORE", "world": 2, "theme": 5, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["N", 4, 6], ["P", 4, 6], ["N", 4, 6], ["P", 4, 8]]},
-	{"name": "MIRAGE WELL", "world": 2, "theme": 5, "par": 60.0, "steps": [
+	{"name": "MIRAGE WELL", "world": 2, "theme": 11, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["U", 5], ["P", 4, 6], ["N", 4, 6], ["P", 4, 8]]},
 	{"name": "LOTUS MARSH", "world": 2, "theme": 5, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["U", 5], ["P", 4, 6], ["R", "relic5"],
 		["G", 3.0], ["P", 4, 8]]},
-	{"name": "SUNKEN BAZAAR", "world": 2, "theme": 5, "par": 60.0, "steps": [
+	{"name": "SUNKEN BAZAAR", "world": 2, "theme": 11, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["N", 4, 6], ["U", 5], ["C", 3.0], ["P", 4, 8]]},
 	{"name": "DRY CANAL", "world": 2, "theme": 5, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["U", 4], ["U", 4], ["P", 4, 6], ["N", 4, 6], ["P", 4, 8]]},
@@ -163,26 +237,26 @@ const LEVELS := [
 	{"name": "CLOUD STAIR", "world": 3, "theme": 6, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["Q", 5],
 		["P", 4, 6, 2.0], ["P", 4, 8]]},
-	{"name": "WIND TERRACE", "world": 3, "theme": 6, "par": 60.0, "steps": [
+	{"name": "WIND TERRACE", "world": 3, "theme": 9, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["C", 3.5], ["P", 4, 8]]},
 	{"name": "KEYED SANCTUM", "world": 3, "theme": 6, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["J"], ["P", 4, 6], ["O", 0, 6],
 		["R", "relic6"], ["G", 3.0], ["P", 4, 8]]},
-	{"name": "HANGING GARDENS", "world": 3, "theme": 6, "par": 60.0, "steps": [
+	{"name": "HANGING GARDENS", "world": 3, "theme": 15, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["V", 3], ["P", 4, 8]]},
 	{"name": "STORM ARCHIVE", "world": 3, "theme": 6, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["J"], ["X", 6], ["O", 0, 6], ["P", 4, 8]]},
-	{"name": "VAULT APEX", "world": 3, "theme": 6, "par": 60.0, "steps": [
+	{"name": "VAULT APEX", "world": 3, "theme": 16, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["Y", 5],
 		["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
 	# --- Wing 4: THE ABYSS (everything combined; treasure finale) ---
 	{"name": "DESCENT", "world": 4, "theme": 7, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["K", 3.0], ["Y", 5], ["P", 4, 6], ["E", 4], ["P", 4, 8]]},
-	{"name": "VOID BRIDGE", "world": 4, "theme": 7, "par": 60.0, "steps": [
+	{"name": "VOID BRIDGE", "world": 4, "theme": 12, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["G", 3.0], ["U", 5], ["P", 4, 6], ["G", 2.5], ["P", 4, 8]]},
 	{"name": "MAGMA WEB", "world": 4, "theme": 7, "par": 65.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["L", 3], ["Y", 5], ["P", 4, 6], ["L", 3], ["P", 4, 8]]},
-	{"name": "LAST GAUNTLET", "world": 4, "theme": 7, "par": 65.0, "steps": [
+	{"name": "LAST GAUNTLET", "world": 4, "theme": 13, "par": 65.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["X", 6], ["E", 4], ["Y", 5], ["F", 3], ["P", 4, 8]]},
 	{"name": "ABYSS GATE", "world": 4, "theme": 7, "par": 65.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["J"], ["Q", 5], ["P", 4, 6, 2.0], ["O", 0, 6], ["P", 4, 8]]},
@@ -1950,6 +2024,26 @@ func _spawn_theme_prop(world: String, x: float, y: float, z: float, rng: RandomN
 				_crystal(x, y, z, rng)
 			else:
 				_spire(x, y, z, rng)
+		# --- W1 expansion themes: reuse the procedural prop vocabulary ---
+		"SKYCITY":
+			_cloudpillar(x, y, z, rng)
+		"SNOW":
+			_ice(x, y, z, rng)
+		"DESERT":
+			_cactus(x, y, z, rng)
+		"SPACE":
+			_floatingrock(x, y, z, rng)
+		"CYBER":
+			_crystal(x, y, z, rng)
+		"ALPINE":
+			_spire(x, y, z, rng)
+		"JUNGLE":
+			if rng.randf() < 0.5:
+				_palm(x, y, z, rng)
+			else:
+				_reed(x, y, z, rng)
+		"GRANDHALL":
+			_pillar(x, y, z, rng)
 		_:
 			_rock(x, y, z, rng, theme["stone"])
 

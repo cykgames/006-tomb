@@ -8,7 +8,9 @@ extends Node
 ##      treasure track.
 ##   4. track_for_chamber(i) for all 30 chambers resolves to a known
 ##      track; the treasure chamber (LevelGen treasure flag) maps to the
-##      treasure track; non-treasure chambers map to their wing track.
+##      treasure track; chambers whose theme has a dedicated W1 expansion
+##      track (THEME_TRACKS) map to that track; all others map to their
+##      wing track.
 ##   5. No two tracks share identical tempo/scale/waveform params.
 ## Sweep mode (args after `--`): resolve + play_track menu, every wing and
 ## the treasure track headless-safely, printing the mapping.
@@ -66,9 +68,20 @@ func _ready() -> void:
 			if t != music.TREASURE_TRACK:
 				_fail("chamber %d is treasure but maps to '%s'" % [i, String(t)])
 		else:
-			var want: StringName = music.track_for_wing(int(cfg.get("world", 0)))
+			# W1: themes with a dedicated track (THEME_TRACKS) play it;
+			# everything else follows the wing track.
+			var theme_name := "?"
+			var theme_id := int(cfg.get("theme", 0))
+			if theme_id >= 0 and theme_id < LevelGen.THEMES.size():
+				theme_name = String(LevelGen.THEMES[theme_id].get("name", ""))
+			var want: StringName
+			if music.THEME_TRACKS.has(theme_name):
+				want = music.THEME_TRACKS[theme_name]
+			else:
+				want = music.track_for_wing(int(cfg.get("world", 0)))
 			if t != want:
-				_fail("chamber %d maps to '%s', wing %d wants '%s'" % [i, String(t), int(cfg.get("world", 0)), String(want)])
+				_fail("chamber %d maps to '%s', theme %s / wing %d wants '%s'" % [
+					i, String(t), theme_name, int(cfg.get("world", 0)), String(want)])
 	# Param distinctness: no two tracks identical in tempo/scale/waveforms.
 	var sigs := {}
 	for tname in tracks:
