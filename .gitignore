@@ -1,3 +1,4 @@
 .godot/
 build/
 *.tmp
+*.uid  # Godot 4.4+ generated script UIDs
