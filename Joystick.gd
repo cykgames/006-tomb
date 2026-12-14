@@ -2,8 +2,9 @@ class_name Joystick
 extends Control
 ## Anchored virtual joystick disc. HUD drives it from _unhandled_input so the
 ## finger is tracked ANYWHERE on screen and never lost when it leaves the zone.
-## Touch in the bottom-left zone (or within GRAB_RADIUS of the disc) grabs it;
-## drag to steer, release to spring back home.
+## Touch in the bottom-left quadrant -- 1/4 of the screen at any resolution
+## (or within GRAB_RADIUS of the disc) -- grabs it; drag to steer, release to
+## spring back home.
 ## The disc STAYS near home_center -- it does NOT chase the finger. While the
 ## finger is within knob reach the knob tracks it 1:1; beyond reach the knob
 ## pins at the rim pointing at the finger (full magnitude, so steering still
@@ -35,6 +36,7 @@ var home_center := Vector2(190, 250)
 var _center := Vector2(190, 250)
 var _knob := Vector2.ZERO
 var _touch := -1
+var _home_explicit := false
 
 
 func _ready() -> void:
@@ -42,6 +44,27 @@ func _ready() -> void:
 	# stick keeps following the finger even far outside this control's rect.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_center = home_center
+
+
+## Explicit home override (tests / special layouts). The default home is
+## proportional: the disc keeps its fixed offset from the bottom-left corner
+## so muscle memory survives the quadrant resize (user request 2026-12-14).
+func set_home_center(c: Vector2) -> void:
+	_home_explicit = true
+	home_center = c
+	if not active:
+		_center = c
+
+
+## Quadrant resize: re-anchor the disc near the bottom-left corner. The rect
+## is the bottom-left 1/4 of the screen (HUD sets proportional anchors), so
+## the disc stays at a fixed offset from the corner on any resolution.
+func resized() -> void:
+	if _home_explicit or size.x <= 0.0 or size.y <= 0.0:
+		return
+	home_center = Vector2(minf(190.0, size.x * 0.45), maxf(size.y - 230.0, RADIUS + 20.0))
+	if not active:
+		_center = home_center
 
 
 ## Pure mapping knob-offset -> normalized output (radial deadzone + rescale).

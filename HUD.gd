@@ -221,15 +221,18 @@ func _build_ui() -> void:
 	_cam_button.button_down.connect(func() -> void: cam_face.modulate = Color(0.55, 0.85, 1.7))
 	_cam_button.button_up.connect(func() -> void: cam_face.modulate = Color.WHITE)
 
-	# Anchored joystick (bottom-left): full Vector2, both axes consumed by
-	# the obby player. Disc stays near home; finger tracked anywhere.
+	# Anchored joystick (bottom-left quadrant): full Vector2, both axes
+	# consumed by the obby player. Disc stays near home; finger tracked
+	# anywhere. Quadrant rect (user request 2026-12-14): the stick owns the
+	# bottom-left 1/4 of the screen at any resolution; everything else orbits.
 	_joy = Joystick.new()
 	_joy.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_joy.anchor_right = 0.5
+	_joy.anchor_bottom = 1.0
 	_joy.offset_left = 0.0
-	_joy.offset_right = 600.0
-	_joy.offset_top = -480.0
+	_joy.offset_right = 0.0
+	_joy.offset_top = 0.0
 	_joy.offset_bottom = 0.0
-	_joy.home_center = Vector2(190, 250)
 	_joy.activated.connect(_on_stick_pressed)
 	add_child(_joy)
 
@@ -385,10 +388,11 @@ func _process(delta: float) -> void:
 
 ## Joystick touch routing (parkour-proven): disc is MOUSE_FILTER_IGNORE, the
 ## finger is tracked ANYWHERE on screen; JumpButton is real GUI so it never
-## reaches here. Right-half presses that miss the joystick start a camera
-## orbit drag (CameraRig.orbit_*); the first finger on the right half owns it,
-## and the joystick zone is excluded because the stick grabs first (user
-## request 2026-12-12). emulate_touch_from_mouse makes this work on desktop.
+## reaches here. Presses outside the joystick quadrant start a camera orbit
+## drag (CameraRig.orbit_*); the first finger outside the quadrant owns it,
+## and the quadrant is excluded because the stick grabs first (user request
+## 2026-12-12, quadrant revision 2026-12-14). emulate_touch_from_mouse makes
+## this work on desktop.
 func _unhandled_input(event: InputEvent) -> void:
 	if paused or finished:
 		return
@@ -400,7 +404,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_joy.press_at(lp, touch.index)
 			else:
 				var cam := _cam_rig()
-				if cam != null and cam.orbit_can_start(touch.position, get_viewport().get_visible_rect().size.x):
+				var vps := get_viewport().get_visible_rect().size
+				if cam != null and cam.orbit_can_start(touch.position, vps.x, vps.y):
 					cam.orbit_press(touch.index)
 		elif touch.index == _joy.touch_index():
 			_joy.release_touch()
