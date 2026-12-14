@@ -17,6 +17,7 @@ const CHUNK := 16.0
 const THICK := 1.0
 const MOVER_SIZE := 3.0
 const DIRS: Array[Vector3] = [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]
+const InteriorShell = preload("res://InteriorShell.gd")
 
 const THEMES := [
 	{
@@ -217,6 +218,7 @@ var _cursor := Vector3.ZERO
 var _dir := 0
 var _min_top := 0.0
 var _boxes: Array = []
+var _shell_stats: Dictionary = {}   # InteriorShell.build() result (stats contract)
 var _terrain_body: StaticBody3D
 var _last_pad_w := 6.0            # width of the last placed pad (stripe sizing)
 var _pending_landing := false     # gap landing edge awaiting its pad top height
@@ -246,10 +248,24 @@ func _ready() -> void:
 	_build_chunk_meshes()
 	_build_decorations()
 	_build_theme_props()
+	kill_y = _min_top - 12.0
+	_build_interior_shell()
 	_build_background()
 	_build_light()
 	_build_dust()
-	kill_y = _min_top - 12.0
+
+
+## Spacious indoor shell (user request 2026-12-14): wraps the whole route in
+## a wide room -- pit floor, 4 collision walls, beam-lattice ceiling with
+## skylight gaps, pilasters, wall torch sconces and CC0 GLB dressing. Built
+## after kill_y is known (the pit floor sits below it) and before
+## _build_background (which stands down when the shell is active).
+func _build_interior_shell() -> void:
+	_shell_stats = InteriorShell.build(self, {
+		"nav": nav, "boxes": _boxes, "min_top": _min_top,
+		"kill_y": kill_y, "theme": theme, "level_index": Game.level_index,
+		"spawn": spawn_point, "goal": goal_pos,
+	})
 
 
 func _do_step(s: Array) -> void:
@@ -1588,8 +1604,9 @@ func _build_treasure_decor(pad_top_center: Vector3) -> void:
 func _build_decorations() -> void:
 	var tname := String(theme["name"])
 	if tname == "TOMB":
+		# Indoor shell (2026-12-14) replaces the old narrow corridor chamber;
+		# keep the procedural flickering torches flanking the route.
 		_build_torches()
-		_build_tomb_chamber()
 		return
 	if tname == "CRYPT":
 		# Sealed underground: green torches, no sky decor.
@@ -1601,10 +1618,7 @@ func _build_decorations() -> void:
 		_build_torches(Color(0.7, 0.4, 1.0), Color(0.65, 0.4, 0.95))
 		_build_rune_stones()
 		return
-	var cloud_scene: PackedScene = null
 	var grass_scene: PackedScene = null
-	if ResourceLoader.exists("res://assets/cloud.glb"):
-		cloud_scene = load("res://assets/cloud.glb")
 	if ResourceLoader.exists("res://assets/grass.glb"):
 		grass_scene = load("res://assets/grass.glb")
 	for i in range(nav.size()):
@@ -1616,12 +1630,8 @@ func _build_decorations() -> void:
 			var gs := 0.8 + 0.3 * absf(sin(float(i)))
 			g.scale = Vector3(gs, gs, gs)
 			add_child(g)
-		if cloud_scene != null and i % 3 == 0:
-			var c := cloud_scene.instantiate()
-			c.position = p + Vector3(6.0 * sin(float(i) * 2.1), 11.0 + 2.0 * sin(float(i)), 6.0 * cos(float(i) * 1.3))
-			var cs := 1.5 + 0.5 * absf(sin(float(i) * 0.7))
-			c.scale = Vector3(cs, cs, cs)
-			add_child(c)
+		# Clouds removed 2026-12-14: every chamber now sits inside the
+		# indoor shell, so sky decor would float under the ceiling.
 
 
 ## W5A: small ambient particle accent. Mobile budget: every emitter uses
@@ -2090,6 +2100,8 @@ func _spire(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
 
 ## Distant desaturated backdrop so the chamber does not visibly end at the course.
 func _build_background() -> void:
+	if not _shell_stats.is_empty():
+		return  # Indoor shell: outdoor backdrop rocks would sit outside the walls.
 	if String(theme["name"]) == "TOMB":
 		return  # Sealed chamber: backdrop boxes would sit outside the shell (invisible waste).
 	var rng := RandomNumberGenerator.new()
