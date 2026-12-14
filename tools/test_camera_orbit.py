@@ -123,6 +123,9 @@ def main() -> int:
     check("hud.joy_quadrant_anchors",
           "anchor_right = 0.5" in jb and "anchor_bottom = 1.0" in jb,
           "joystick rect must be the proportional bottom-left quadrant")
+    check("hud.joy_quadrant_anchor_top",
+          "anchor_top = 0.5" in jb,
+          "PRESET_BOTTOM_LEFT leaves anchor_top=1.0 -> zero-height rect (disc drawn off-screen); must set anchor_top=0.5")
     check("hud.joy_no_fixed_rect", "600.0" not in jb and "-480.0" not in jb,
           "fixed 600x480 pixel rect must be gone")
 
