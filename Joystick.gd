@@ -59,10 +59,18 @@ func set_home_center(c: Vector2) -> void:
 ## Quadrant resize: re-anchor the disc near the bottom-left corner. The rect
 ## is the bottom-left 1/4 of the screen (HUD sets proportional anchors), so
 ## the disc stays at a fixed offset from the corner on any resolution.
-func resized() -> void:
+## Godot 4.7 never calls the resized() virtual on Control -- only
+## NOTIFICATION_RESIZED fires -- so the re-anchor hooks _notification
+## (verified headless 2026-12-14; the old resized() never ran, leaving the
+## disc at the default home, floating far above the jump button).
+## Home sits at the jump button center height (jd/2 + 22 = 187px above the
+## bottom) so stick and J align (user request 2026-12-14).
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_RESIZED:
+		return
 	if _home_explicit or size.x <= 0.0 or size.y <= 0.0:
 		return
-	home_center = Vector2(minf(190.0, size.x * 0.45), maxf(size.y - 230.0, RADIUS + 20.0))
+	home_center = Vector2(minf(190.0, size.x * 0.45), maxf(size.y - 187.0, RADIUS + 20.0))
 	if not active:
 		_center = home_center
 

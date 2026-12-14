@@ -129,10 +129,17 @@ def main() -> int:
     check("hud.joy_no_fixed_rect", "600.0" not in jb and "-480.0" not in jb,
           "fixed 600x480 pixel rect must be gone")
 
-    # --- Joystick: disc home re-anchors proportionally on quadrant resize ---
-    check("joy.home_follows_quadrant",
-          "func resized(" in joy and "size.y - 230.0" in joy,
-          "disc home must re-anchor near the bottom-left corner when the quadrant resizes")
+    # --- Joystick: disc home re-anchors on quadrant resize. Godot 4.7 never
+    # calls the resized() virtual (verified headless: only NOTIFICATION_RESIZED
+    # fires), so the re-anchor must hook _notification. Home sits at the jump
+    # button center height (jd/2 + 22 = 187px above bottom) so both controls
+    # align (user request 2026-12-14).
+    check("joy.home_reanchor_hook",
+          "func _notification(" in joy and "NOTIFICATION_RESIZED" in joy,
+          "Godot 4.7 never calls the resized() virtual; home re-anchor must hook _notification(NOTIFICATION_RESIZED)")
+    check("joy.home_matches_jump_height",
+          "size.y - 187.0" in joy,
+          "disc home must sit at the jump button center height (187px above bottom) so stick and J align")
 
     fails = 0
     for name, ok, detail in results:
