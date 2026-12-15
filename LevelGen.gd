@@ -1695,11 +1695,11 @@ func _make_fx(count: int, pos: Vector3, col: Color, lifetime: float,
 	var room := PARTICLE_BUDGET - _fx_used
 	if count > room:
 		count = maxi(0, room)
-	var gp := GPUParticles3D.new()
+	# Budget exhausted: return null and let callers skip add_child entirely.
+	# Never parent a dead amount=0 emitter into the scene tree.
 	if count <= 0:
-		gp.amount = 0
-		gp.emitting = false
-		return gp
+		return null
+	var gp := GPUParticles3D.new()
 	_fx_used += count
 	gp.amount = count
 	gp.lifetime = lifetime
@@ -1758,7 +1758,9 @@ func _build_dust() -> void:
 	var extents := (hi - lo) / 2.0 + Vector3(3.0, 2.0, 3.0)
 	var col: Color = theme.get("accent", Color(0.8, 0.75, 0.6))
 	col = Color(col.r * 0.6 + 0.4, col.g * 0.6 + 0.4, col.b * 0.6 + 0.4, 0.45)
-	add_child(_make_fx(20, center, col, 7.0, 0.03, 0.12, true, 0.0, extents, 180.0))
+	var dust := _make_fx(20, center, col, 7.0, 0.03, 0.12, true, 0.0, extents, 180.0)
+	if dust != null:
+		add_child(dust)
 
 
 ## W5A: small emissive rune stones standing on the pad edge (opposite side
@@ -1808,9 +1810,11 @@ func _build_torches(flame_col := Color(1.0, 0.6, 0.2), light_col := Color(1.0, 0
 		_batch_add(_shell_root, "box", p + Vector3(1.8, 0.95, 0.0),
 				Vector3(0.3, 0.4, 0.3), flame_col, 0.5, true, flame_mat)
 		# W5A: rising ember accents (6 particles, budget-guarded).
-		add_child(_make_fx(6, p + Vector3(1.8, 1.2, 0.0),
+		var ember := _make_fx(6, p + Vector3(1.8, 1.2, 0.0),
 				Color(flame_col.r, flame_col.g, flame_col.b, 0.9),
-				1.1, 0.35, 0.8, true, 0.15, Vector3.ZERO, 20.0))
+				1.1, 0.35, 0.8, true, 0.15, Vector3.ZERO, 20.0)
+		if ember != null:
+			add_child(ember)
 		# Real warm point light so torches pool light on the stone instead
 		# of being a glowing cube only. Shadows off (mobile perf budget).
 		var glow := OmniLight3D.new()
@@ -2190,8 +2194,11 @@ func _ice(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
 	var c := Color(0.55, 0.80, 0.95)
 	_prop_box(x, y + h / 2.0, z, Vector3(0.5, h, 0.5), c, 0.3)
 	_prop_box(x + 0.4, y + h * 0.35, z + 0.3, Vector3(0.35, h * 0.6, 0.35), c, 0.3)
-	# W4 VISUAL: emissive frosty core glow inside the ice.
-	_prop_box(x, y + h * 0.55, z, Vector3(0.22, h * 0.4, 0.22), c.lightened(0.3), 0.4, true)
+	# W4 VISUAL: exposed emissive crystal spine on the near face of the ice.
+	# Offset it to the side/front so it protrudes beyond the opaque pillar and
+	# remains visible from the camera instead of being fully enclosed.
+	_prop_box(x + 0.28, y + h * 0.56, z + 0.34,
+		Vector3(0.18, h * 0.42, 0.16), Color(0.68, 0.94, 1.0), 0.16, true)
 
 
 func _obsidian(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
@@ -2351,21 +2358,25 @@ func _build_light() -> void:
 	add_child(env)
 
 
-## W4 VISUAL: per-chamber rim light — a cool accent from above-behind the
-## spawn so theme geometry reads at a glance (mirrors 002-obby rim light).
-## Visual only; respects the mobile light budget (one accent light/chamber).
+## W4 VISUAL: distributed rim lights along the chamber route. The prior
+## single spawn light covered only about half of nav points; now place capped
+## accent lights at evenly spaced route samples so geometry reads throughout.
+## Visual only; each emitter has no shadows and is clear of the playable path.
 func _build_rim_light() -> void:
 	if nav.is_empty():
 		return
-	var rim := OmniLight3D.new()
-	rim.name = "RimLight"
 	var accent: Color = theme.get("accent", Color(0.5, 0.9, 0.6))
-	rim.light_color = accent
-	rim.light_energy = 1.4
-	rim.omni_range = 22.0
-	rim.shadow_enabled = false
-	rim.position = nav[0]["pos"] + Vector3(0, 6.0, 0)
-	add_child(rim)
+	var light_count := mini(4, maxi(1, ceili(float(nav.size()) / 5.0)))
+	for i in range(light_count):
+		var sample := 0 if light_count == 1 else roundi(float(i) * float(nav.size() - 1) / float(light_count - 1))
+		var rim := OmniLight3D.new()
+		rim.name = "RimLight" if i == 0 else "RimLight_%d" % i
+		rim.light_color = accent
+		rim.light_energy = 1.35
+		rim.omni_range = 26.0
+		rim.shadow_enabled = false
+		rim.position = nav[sample]["pos"] + Vector3(0, 6.0, 0)
+		add_child(rim)
 
 
 func _physics_process(delta: float) -> void:

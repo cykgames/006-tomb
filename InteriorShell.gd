@@ -73,6 +73,11 @@ const PROP_MANIFEST := [
 ## ---------------------------------------------------------------------------
 static var _box_mesh: BoxMesh = null
 static var _cone_dn_mesh: CylinderMesh = null
+static var _cone_up_mesh: CylinderMesh = null
+static var _hex_mesh: CylinderMesh = null
+static var _tri_mesh: CylinderMesh = null
+static var _cyl_mesh: CylinderMesh = null
+static var _sph_mesh: SphereMesh = null
 static var _mat_cache := {}
 static var _emis_cache := {}
 static var _batch := {}
@@ -95,8 +100,72 @@ static func _cone_dn_mesh_get() -> CylinderMesh:
 	return _cone_dn_mesh
 
 
+## Upward cone (spire / stalagmite): apex at +Y.
+static func _cone_up_mesh_get() -> CylinderMesh:
+	if _cone_up_mesh == null:
+		_cone_up_mesh = CylinderMesh.new()
+		_cone_up_mesh.top_radius = 0.0
+		_cone_up_mesh.bottom_radius = 0.5
+		_cone_up_mesh.height = 1.0
+		_cone_up_mesh.radial_segments = 8
+	return _cone_up_mesh
+
+
+## Hexagonal prism (ice-crystal / ornate column shaft).
+static func _hex_mesh_get() -> CylinderMesh:
+	if _hex_mesh == null:
+		_hex_mesh = CylinderMesh.new()
+		_hex_mesh.top_radius = 0.5
+		_hex_mesh.bottom_radius = 0.5
+		_hex_mesh.height = 1.0
+		_hex_mesh.radial_segments = 6
+	return _hex_mesh
+
+
+## Triangular prism (wedge / terrace step / jagged shard).
+static func _tri_mesh_get() -> CylinderMesh:
+	if _tri_mesh == null:
+		_tri_mesh = CylinderMesh.new()
+		_tri_mesh.top_radius = 0.5
+		_tri_mesh.bottom_radius = 0.5
+		_tri_mesh.height = 1.0
+		_tri_mesh.radial_segments = 3
+	return _tri_mesh
+
+
+## Cylinder (column / chain link).
+static func _cyl_mesh_get() -> CylinderMesh:
+	if _cyl_mesh == null:
+		_cyl_mesh = CylinderMesh.new()
+		_cyl_mesh.top_radius = 0.5
+		_cyl_mesh.bottom_radius = 0.5
+		_cyl_mesh.height = 1.0
+		_cyl_mesh.radial_segments = 12
+	return _cyl_mesh
+
+
+## Sphere (orb / boulder / cloud puff).
+static func _sph_mesh_get() -> SphereMesh:
+	if _sph_mesh == null:
+		_sph_mesh = SphereMesh.new()
+		_sph_mesh.radius = 0.5
+		_sph_mesh.height = 1.0
+		_sph_mesh.rings = 8
+		_sph_mesh.radial_segments = 8
+	return _sph_mesh
+
+
 static func _scale_basis(pos: Vector3, size: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3(size.x, 0, 0), Vector3(0, size.y, 0), Vector3(0, 0, size.z)), pos)
+
+
+## Rotated + scaled batched-instance transform (scale first, then rotate).
+## Used for theme geometry that needs angled crystals, tilted slabs, fronds.
+static func _xf(pos: Vector3, euler_deg: Vector3, size: Vector3) -> Transform3D:
+	var r := Basis.from_euler(Vector3(
+		deg_to_rad(euler_deg.x), deg_to_rad(euler_deg.y), deg_to_rad(euler_deg.z)))
+	var s := Basis(Vector3(size.x, 0, 0), Vector3(0, size.y, 0), Vector3(0, 0, size.z))
+	return Transform3D(r * s, pos)
 
 
 static func build(root: Node3D, ctx: Dictionary) -> Dictionary:
@@ -146,129 +215,22 @@ static func _build_shell(root: Node3D, ctx: Dictionary) -> Dictionary:
 	var rz1 := z1 + MARGIN
 	var floor_y := kill_y - FLOOR_DROP
 	var ceil_y := top_max + CEIL_H
-	var wall_h := ceil_y - floor_y
-	var wall_cy := floor_y + wall_h / 2.0
-	var room_w := rx1 - rx0
-	var room_d := rz1 - rz0
 	var mid_x := (rx0 + rx1) / 2.0
 	var mid_z := (rz0 + rz1) / 2.0
 
 	# --- theme palette ---
 	var stone: Color = theme.get("stone", Color(0.5, 0.45, 0.4))
-	var wall_col := stone.darkened(0.35)
-	var floor_col := stone.darkened(0.62)
-	var beam_col := stone.darkened(0.2)
-	var pil_col := stone.darkened(0.15)
 	var accent: Color = theme.get("accent", Color(1.0, 0.72, 0.32))
 
-	# --- W1 theme expansion: distinct environmental-geometry shells ---
+	# --- W4 FIX: every theme (the 9 originals + 8 W1 expansions) gets a
+	# distinct environmental-geometry shell. The old shared default builder
+	# made the 9 original themes pure COLOR SWAPS (identical walls/pilasters/
+	# torches/props, only albedo differed) -- violating the "no mere color
+	# swap" hard rule. Each theme now dispatches to its own geometry variant. ---
 	var theme_name := String(theme.get("name", ""))
-	if NEW_THEME_NAMES.has(theme_name):
-		return _build_theme_variant(root, stats, theme, theme_name, level_index,
-			min_top, kill_y, floor_y, ceil_y, rx0, rx1, rz0, rz1,
-			mid_x, mid_z, spawn, goal, accent, stone)
-
-	var wall_mat := _mat(wall_col, 1.0)
-	var floor_mat := _mat(floor_col, 1.0)
-	var beam_mat := _mat(beam_col, 0.95)
-	var pil_mat := _mat(pil_col, 0.9)
-
-	# --- collision body (walls + roof slab) ---
-	var body := StaticBody3D.new()
-	body.name = "ShellBody"
-	root.add_child(body)
-
-	# --- pit floor (visual only; kill_y is above it so falls still respawn) ---
-	_box(root, Vector3(mid_x, floor_y - 0.5, mid_z),
-		Vector3(room_w + 2.0 * WALL_T, 1.0, room_d + 2.0 * WALL_T), floor_mat)
-
-	# --- 4 perimeter walls (collision so the chase cam stays inside) ---
-	_wall(body, Vector3(mid_x, wall_cy, rz0 - WALL_T / 2.0),
-		Vector3(room_w + 2.0 * WALL_T, wall_h, WALL_T), wall_mat)
-	_wall(body, Vector3(mid_x, wall_cy, rz1 + WALL_T / 2.0),
-		Vector3(room_w + 2.0 * WALL_T, wall_h, WALL_T), wall_mat)
-	_wall(body, Vector3(rx0 - WALL_T / 2.0, wall_cy, mid_z),
-		Vector3(WALL_T, wall_h, room_d), wall_mat)
-	_wall(body, Vector3(rx1 + WALL_T / 2.0, wall_cy, mid_z),
-		Vector3(WALL_T, wall_h, room_d), wall_mat)
-	stats["walls"] = 4
-
-	# --- ceiling: girders + cross beams (skylight gaps) + invisible roof ---
-	_box(root, Vector3(mid_x - room_w / 4.0, ceil_y + 0.5, mid_z),
-		Vector3(1.2, 1.0, room_d), beam_mat)
-	_box(root, Vector3(mid_x + room_w / 4.0, ceil_y + 0.5, mid_z),
-		Vector3(1.2, 1.0, room_d), beam_mat)
-	stats["beams"] += 2
-	var n_beams := int(room_d / BEAM_SPACING)
-	for i in range(n_beams + 1):
-		var bz := rz0 + i * BEAM_SPACING
-		if bz > rz1:
-			break
-		_box(root, Vector3(mid_x, ceil_y + 0.4, bz),
-			Vector3(room_w, 0.8, 1.2), beam_mat)
-		stats["beams"] += 1
-	# Invisible collision slab: the orbit cam can never rise above the roof.
-	var roof_col := CollisionShape3D.new()
-	var roof_shape := BoxShape3D.new()
-	roof_shape.size = Vector3(room_w + 2.0 * WALL_T, 0.5, room_d + 2.0 * WALL_T)
-	roof_col.shape = roof_shape
-	roof_col.position = Vector3(mid_x, ceil_y + 1.4, mid_z)
-	body.add_child(roof_col)
-	stats["ceil_y"] = ceil_y
-	stats["floor_y"] = floor_y
-
-	# --- pilasters + capitals along the long walls ---
-	var n_pil := int(room_w / PILASTER_SPACING)
-	for i in range(n_pil + 1):
-		var px := rx0 + i * PILASTER_SPACING
-		if px > rx1:
-			break
-		for wz in [rz0 + 0.45, rz1 - 0.45]:
-			_box(root, Vector3(px, wall_cy, wz),
-				Vector3(0.9, wall_h, 0.9), pil_mat)
-			_box(root, Vector3(px, ceil_y - 0.5, wz),
-				Vector3(1.4, 0.8, 1.4), pil_mat)
-			stats["pilasters"] += 2
-
-	# --- wall torch sconces (CC0 GLB) + capped lights ---
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3000 + level_index
-	var sconce: PackedScene = _load_prop("wall-torch-sconce.glb")
-	var lights := 0
-	if sconce != null:
-		var n_torch := int(room_w / TORCH_SPACING)
-		for i in range(n_torch + 1):
-			var tx := rx0 + 2.0 + i * TORCH_SPACING
-			if tx > rx1 - 2.0:
-				break
-			for side in [0, 1]:
-				var wz := rz0 + 0.6 if side == 0 else rz1 - 0.6
-				var inst := sconce.instantiate()
-				inst.position = Vector3(tx, min_top + 3.2, wz)
-				inst.scale = Vector3(1.15, 1.15, 1.15)
-				inst.rotation_degrees = Vector3(0.0, 180.0 if side == 0 else 0.0, 0.0)
-				root.add_child(inst)
-				stats["torches"] = int(stats["torches"]) + 1
-				# Emissive flame tip + every 3rd sconce gets a real light.
-				# W4 PERF: flame tip -> batched box (emissive accent).
-				_batch_box(root, "box", inst.position + Vector3(0, 1.05, 0.0),
-					Vector3(0.22, 0.3, 0.22), _emissive(accent))
-				if lights < LIGHT_CAP - 2 and i % 3 == 0:
-					var glow := OmniLight3D.new()
-					glow.position = inst.position + Vector3(0, 1.1, 0)
-					glow.light_color = Color(1.0, 0.62, 0.28)
-					glow.light_energy = 2.2
-					glow.omni_range = 9.0
-					glow.shadow_enabled = false
-					root.add_child(glow)
-					lights += 1
-					stats["lights"] = int(stats["lights"]) + 1
-
-	# --- themed GLB dressing ---
-	stats["props"] = _place_props(root, stats, rng, theme, spawn, goal,
-		min_top, floor_y, ceil_y, rx0, rx1, rz0, rz1, mid_x, mid_z, lights, accent)
-
-	return stats
+	return _build_theme_variant(root, stats, theme, theme_name, level_index,
+		min_top, kill_y, floor_y, ceil_y, rx0, rx1, rz0, rz1,
+		mid_x, mid_z, spawn, goal, accent, stone)
 
 
 ## Place every manifest prop. Returns the number of lights added is folded
@@ -429,7 +391,18 @@ static func _batch_box(root: Node3D, kind: String, pos: Vector3,
 	if not _batch.has(key):
 		_batch[key] = {"root": root, "items": []}
 	(_batch[key]["items"] as Array).append(
-		{"kind": kind, "pos": pos, "size": size, "mat": mat})
+		{"kind": kind, "xf": _scale_basis(pos, size), "mat": mat})
+
+
+## Record a rotated/skewed batched instance (full Transform3D). Used for
+## theme geometry that needs angled crystals, tilted slabs, fronds, etc.
+static func _batch_xf(root: Node3D, kind: String, xf: Transform3D,
+		mat: StandardMaterial3D) -> void:
+	var key := root.get_instance_id()
+	if not _batch.has(key):
+		_batch[key] = {"root": root, "items": []}
+	(_batch[key]["items"] as Array).append(
+		{"kind": kind, "xf": xf, "mat": mat})
 
 
 ## Collision wall: visual box + matching BoxShape3D in the shell body.
@@ -559,6 +532,26 @@ static func _build_theme_variant(root: Node3D, stats: Dictionary,
 
 	var lights := 0
 	match theme_name:
+		# --- the 9 ORIGINAL themes (W4 FIX: each gets distinct geometry) ---
+		"TOMB":
+			lights = _variant_tomb(root, body, stats, rng, env)
+		"CANYON":
+			lights = _variant_canyon(root, body, stats, rng, env)
+		"FROST":
+			lights = _variant_frost(root, body, stats, rng, env)
+		"VOLCANO":
+			lights = _variant_volcano(root, body, stats, rng, env)
+		"CRYPT":
+			lights = _variant_crypt(root, body, stats, rng, env)
+		"OASIS":
+			lights = _variant_oasis(root, body, stats, rng, env)
+		"SKY":
+			lights = _variant_sky(root, body, stats, rng, env)
+		"ABYSS":
+			lights = _variant_abyss(root, body, stats, rng, env)
+		"TREASURE":
+			lights = _variant_treasure(root, body, stats, rng, env)
+		# --- the 8 W1 expansion themes ---
 		"SKYCITY":
 			lights = _variant_sky_city(root, body, stats, rng, env)
 		"SNOW":
@@ -575,12 +568,555 @@ static func _build_theme_variant(root: Node3D, stats: Dictionary,
 			lights = _variant_jungle(root, body, stats, rng, env)
 		"GRANDHALL":
 			lights = _variant_grand_hall(root, body, stats, rng, env)
+		_:
+			lights = _variant_tomb(root, body, stats, rng, env)
 
-	# --- themed GLB dressing (4-kind neutral subset) ---
+	# --- themed GLB dressing (per-theme manifest; >=4 distinct kinds) ---
 	stats["props"] = _place_props(root, stats, rng, theme, spawn, goal,
 		min_top, floor_y, ceil_y, rx0, rx1, rz0, rz1, mid_x, mid_z,
-		lights, accent, NEW_THEME_PROPS)
+		lights, accent, _manifest_for(theme_name))
 	return stats
+
+
+## Per-theme prop manifest. Each is a subset of the CC0 GLB set with >=4
+## distinct files so the dressing differs per theme (not one shared 9-file
+## manifest for every chamber). Place strategies are fixed in _place_props.
+static func _manifest_for(theme_name: String) -> Array:
+	match theme_name:
+		"CANYON":
+			return [
+				{"file": "gothic-candelabra.glb", "count": 2, "place": "start_goal"},
+				{"file": "burning-wooden-torch.glb", "count": 4, "place": "corners"},
+				{"file": "cartoon-halloween-skull.glb", "count": 2, "place": "ledge"},
+				{"file": "gold-coin-treasure-pile.glb", "count": 1, "place": "goal_side"},
+				{"file": "dungeon-wooden-door.glb", "count": 1, "place": "end_wall"},
+				{"file": "skeleton-key.glb", "count": 2, "place": "wall"},
+			]
+		"FROST":
+			return [
+				{"file": "gothic-candelabra.glb", "count": 2, "place": "start_goal"},
+				{"file": "burning-wooden-torch.glb", "count": 4, "place": "corners"},
+				{"file": "fantasy-rune-stone.glb", "count": 2, "place": "wall"},
+				{"file": "gold-coin-treasure-pile.glb", "count": 1, "place": "goal_side"},
+				{"file": "skeleton-key.glb", "count": 2, "place": "ledge"},
+			]
+		"VOLCANO":
+			return [
+				{"file": "gothic-candelabra.glb", "count": 2, "place": "start_goal"},
+				{"file": "burning-wooden-torch.glb", "count": 4, "place": "corners"},
+				{"file": "halloween-skeleton.glb", "count": 3, "place": "pit"},
+				{"file": "gold-coin-treasure-pile.glb", "count": 1, "place": "goal_side"},
+				{"file": "dungeon-wooden-door.glb", "count": 1, "place": "end_wall"},
+			]
+		"CRYPT":
+			return [
+				{"file": "gothic-candelabra.glb", "count": 2, "place": "start_goal"},
+				{"file": "burning-wooden-torch.glb", "count": 4, "place": "corners"},
+				{"file": "halloween-skeleton.glb", "count": 3, "place": "pit"},
+				{"file": "cartoon-halloween-skull.glb", "count": 2, "place": "ledge"},
+				{"file": "fantasy-rune-stone.glb", "count": 2, "place": "wall"},
+				{"file": "skeleton-key.glb", "count": 1, "place": "goal_side"},
+			]
+		"OASIS":
+			return [
+				{"file": "gothic-candelabra.glb", "count": 2, "place": "start_goal"},
+				{"file": "burning-wooden-torch.glb", "count": 4, "place": "corners"},
+				{"file": "gold-coin-treasure-pile.glb", "count": 1, "place": "goal_side"},
+				{"file": "dungeon-wooden-door.glb", "count": 1, "place": "end_wall"},
+				{"file": "skeleton-key.glb", "count": 2, "place": "wall"},
+			]
+		"SKY":
+			return [
+				{"file": "gothic-candelabra.glb", "count": 2, "place": "start_goal"},
+				{"file": "fantasy-rune-stone.glb", "count": 2, "place": "wall"},
+				{"file": "gold-coin-treasure-pile.glb", "count": 1, "place": "goal_side"},
+				{"file": "skeleton-key.glb", "count": 2, "place": "ledge"},
+			]
+		"ABYSS":
+			return [
+				{"file": "gothic-candelabra.glb", "count": 2, "place": "start_goal"},
+				{"file": "burning-wooden-torch.glb", "count": 4, "place": "corners"},
+				{"file": "halloween-skeleton.glb", "count": 3, "place": "pit"},
+				{"file": "fantasy-rune-stone.glb", "count": 2, "place": "wall"},
+				{"file": "skeleton-key.glb", "count": 1, "place": "goal_side"},
+			]
+		"TREASURE":
+			return [
+				{"file": "gothic-candelabra.glb", "count": 2, "place": "start_goal"},
+				{"file": "burning-wooden-torch.glb", "count": 4, "place": "corners"},
+				{"file": "gold-coin-treasure-pile.glb", "count": 1, "place": "goal_side"},
+				{"file": "stone-gargoyle-statue.glb", "count": 1, "place": "goal_pedestal"},
+				{"file": "dungeon-wooden-door.glb", "count": 1, "place": "end_wall"},
+				{"file": "skeleton-key.glb", "count": 2, "place": "wall"},
+			]
+		_:
+			# TOMB + the 8 W1 expansion themes keep the full classic manifest.
+			return PROP_MANIFEST
+
+
+## Add a visible emissive accent element on the route edges; visual-only.
+static func _edge_glow(root: Node3D, pos: Vector3, size: Vector3, color: Color) -> void:
+	_box(root, pos, size, _emissive(color))
+
+
+## TOMB: classic Egyptian hall -- rectangular enclosure, tight 4.5m
+## pilaster rhythm, coffin-niche ledges cut into the side-wall dressing.
+## All visual-only geometry stays within perimeter walls / pit floor.
+static func _variant_tomb(root: Node3D, body: StaticBody3D,
+		stats: Dictionary, rng: RandomNumberGenerator, env: Dictionary) -> int:
+	var stone := _mat(env["stone"].darkened(0.25), 1.0)
+	var gold := _mat(env["accent"].darkened(0.15), 0.85)
+	var lights := 0
+	_enclosed_walls(body, stats, env, stone)
+	# Classic tomb spacing deliberately differs from the former shared 8m cadence.
+	var n := int(env["room_w"] / 4.5)
+	for i in range(n + 1):
+		var x: float = env["rx0"] + i * 4.5
+		if x > env["rx1"]:
+			break
+		for z in [env["rz0"] + 0.6, env["rz1"] - 0.6]:
+			_box(root, Vector3(x, env["wall_cy"], z), Vector3(0.65, env["wall_h"], 0.65), stone)
+			_box(root, Vector3(x, env["ceil_y"] - 0.55, z), Vector3(1.2, 0.7, 1.2), gold)
+			stats["pilasters"] = int(stats["pilasters"]) + 2
+		# Coffin-niche shelves, wall-facing visual accents (do not project into route).
+		if i % 2 == 0:
+			for side in [0, 1]:
+				var z: float = env["rz0"] + 0.35 if side == 0 else env["rz1"] - 0.35
+				_box(root, Vector3(x, env["floor_y"] + env["wall_h"] * 0.36, z),
+					Vector3(1.7, 0.25, 0.35), gold)
+				_box(root, Vector3(x, env["floor_y"] + env["wall_h"] * 0.48, z),
+					Vector3(1.2, 0.8, 0.28), stone)
+	# Wall sconces: bracket + emissive flame, with capped real lights.
+	for i in range(int(env["room_w"] / TORCH_SPACING) + 1):
+		var x: float = env["rx0"] + 2.0 + float(i) * TORCH_SPACING
+		if x > env["rx1"] - 2.0:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 0.6 if side == 0 else env["rz1"] - 0.6
+			_box(root, Vector3(x, env["min_top"] + 3.2, z), Vector3(0.3, 0.9, 0.3), stone)
+			_box(root, Vector3(x, env["min_top"] + 4.0, z), Vector3(0.22, 0.3, 0.22), _emissive(env["accent"]))
+			stats["torches"] = int(stats["torches"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["min_top"] + 4.2, z), Color(1.0, 0.62, 0.28), 2.2, 9.0, lights)
+	# Dense ceiling lintels with open skylight gaps; invisible roof retains camera containment.
+	for i in range(int(env["room_d"] / 3.0) + 1):
+		var z: float = env["rz0"] + i * 3.0
+		if z > env["rz1"]:
+			break
+		_box(root, Vector3(env["mid_x"], env["ceil_y"] + 0.35, z),
+				Vector3(env["room_w"], 0.65, 0.55), gold)
+		stats["beams"] = int(stats["beams"]) + 1
+	_roof_slab(body, env["mid_x"], env["mid_z"], env["room_w"], env["room_d"], env["ceil_y"] + 1.4)
+	stats["ceil_y"] = env["ceil_y"]
+	stats["lights"] = lights
+	return lights
+
+
+## CANYON: terraced canyon walls, stepped ledges and a broad stair-like
+## profile, with a sparse 13m buttress rhythm rather than 8m pilasters.
+static func _variant_canyon(root: Node3D, body: StaticBody3D,
+		stats: Dictionary, rng: RandomNumberGenerator, env: Dictionary) -> int:
+	var rock := _mat(env["stone"].darkened(0.18), 1.0)
+	var sand := _mat(env["grass"], 1.0)
+	var lights := 0
+	_enclosed_walls(body, stats, env, rock)
+	for side in [0, 1]:
+		var z: float = env["rz0"] + 0.4 if side == 0 else env["rz1"] - 0.4
+		for step in range(1, 5):
+			var h: float = float(step) * env["wall_h"] * 0.17
+			_box(root, Vector3(env["mid_x"], env["floor_y"] + h, z),
+				Vector3(env["room_w"] + 1.0, 0.7 + step * 0.12, 1.1 + step * 0.3),
+				rock if step % 2 == 0 else sand)
+			stats["beams"] = int(stats["beams"]) + 1
+	var n := int(env["room_w"] / 13.0)
+	for i in range(n + 1):
+		var x: float = env["rx0"] + i * 13.0
+		if x > env["rx1"]:
+			break
+		for z in [env["rz0"] + 0.6, env["rz1"] - 0.6]:
+			_box(root, Vector3(x, env["wall_cy"], z), Vector3(1.4, env["wall_h"], 1.4), rock)
+			stats["pilasters"] = int(stats["pilasters"]) + 1
+	# Canyon wall braziers: emissive flame and capped lights along both walls.
+	for i in range(int(env["room_w"] / TORCH_SPACING) + 1):
+		var x: float = env["rx0"] + 2.0 + float(i) * TORCH_SPACING
+		if x > env["rx1"] - 2.0:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 0.6 if side == 0 else env["rz1"] - 0.6
+			_box(root, Vector3(x, env["min_top"] + 3.0, z), Vector3(0.45, 0.7, 0.45), rock)
+			_box(root, Vector3(x, env["min_top"] + 3.7, z), Vector3(0.25, 0.35, 0.25), _emissive(env["accent"]))
+			stats["torches"] = int(stats["torches"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["min_top"] + 4.0, z), Color(1.0, 0.55, 0.2), 2.0, 10.0, lights)
+	# Broken-looking strata caps high on the canyon walls; no floor/nav collision.
+	for i in range(9):
+		var x: float = env["rx0"] + 2.0 + i * maxf(2.0, env["room_w"] / 9.0)
+		_box(root, Vector3(x, env["ceil_y"] - 1.0, env["rz0"] + 0.3),
+			Vector3(2.4, 0.9, 0.8), sand)
+		_box(root, Vector3(x, env["ceil_y"] - 1.0, env["rz1"] - 0.3),
+			Vector3(2.4, 0.9, 0.8), rock)
+	_roof_slab(body, env["mid_x"], env["mid_z"], env["room_w"], env["room_d"], env["ceil_y"] + 1.4)
+	stats["ceil_y"] = env["ceil_y"]
+	stats["lights"] = lights
+	return lights
+
+
+## FROST: hexagonal faceted crystal colonnade, oblique ice blades, and
+## dangling icicle clusters. Cores protrude visibly beyond crystal faces.
+static func _variant_frost(root: Node3D, body: StaticBody3D,
+		stats: Dictionary, rng: RandomNumberGenerator, env: Dictionary) -> int:
+	var ice := _mat(Color(0.60, 0.80, 0.94), 0.28)
+	var deep_ice := _mat(Color(0.30, 0.57, 0.78), 0.32)
+	var glow := _emissive(Color(0.58, 0.9, 1.0))
+	var lights := 0
+	_enclosed_walls(body, stats, env, _mat(Color(0.44, 0.57, 0.68), 0.4))
+	var n := int(env["room_w"] / 6.0)
+	for i in range(n + 1):
+		var x: float = env["rx0"] + i * 6.0
+		if x > env["rx1"]:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 1.0 if side == 0 else env["rz1"] - 1.0
+			var h: float = env["wall_h"] * (0.32 if i % 2 == 0 else 0.25)
+			var rot := Vector3(0, float(i % 3) * 18.0, 12.0 if (i + side) % 2 == 0 else -12.0)
+			_batch_xf(root, "hex", _xf(Vector3(x, env["floor_y"] + h * 0.5, z), rot,
+				Vector3(0.8 if i % 2 == 0 else 1.15, h, 0.8 if i % 2 == 0 else 1.15)), ice if i % 2 == 0 else deep_ice)
+			# Emissive crystal shard protrudes to the room side: actually visible.
+			_batch_xf(root, "tri", _xf(Vector3(x + 0.55, env["floor_y"] + h * 0.5, z + (0.45 if side == 0 else -0.45)),
+				Vector3(0, 0, -14.0), Vector3(0.28, h * 0.72, 0.28)), glow)
+			stats["pilasters"] = int(stats["pilasters"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["floor_y"] + h + 0.8, z + (1.0 if side == 0 else -1.0)),
+					Color(0.50, 0.8, 1.0), 1.6, 10.0, lights)
+	# Frozen wall lanterns: visible emissive cores plus capped cool lights.
+	for i in range(int(env["room_w"] / TORCH_SPACING) + 1):
+		var x: float = env["rx0"] + 2.0 + float(i) * TORCH_SPACING
+		if x > env["rx1"] - 2.0:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 0.6 if side == 0 else env["rz1"] - 0.6
+			_box(root, Vector3(x, env["min_top"] + 3.2, z), Vector3(0.45, 0.8, 0.45), deep_ice)
+			_box(root, Vector3(x, env["min_top"] + 4.0, z), Vector3(0.24, 0.34, 0.24), glow)
+			stats["torches"] = int(stats["torches"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["min_top"] + 4.2, z), Color(0.55, 0.82, 1.0), 2.0, 10.0, lights)
+	# Ice rafters and icicle clusters suspended safely above all route pads.
+	for i in range(int(env["room_d"] / 5.0) + 1):
+		var z: float = env["rz0"] + i * 5.0
+		if z > env["rz1"]:
+			break
+		_box(root, Vector3(env["mid_x"], env["ceil_y"] + 0.5, z), Vector3(env["room_w"], 0.55, 1.0), deep_ice)
+		stats["beams"] = int(stats["beams"]) + 1
+		for k in range(5):
+			var x: float = env["rx0"] + 1.0 + float(k) * maxf(1.0, (env["room_w"] - 2.0) / 4.0)
+			var ih := 1.1 + float(k % 3) * 0.35
+			_batch_box(root, "conedn", Vector3(x, env["ceil_y"] - ih * 0.5, z), Vector3(0.3, ih, 0.3), ice)
+	_roof_slab(body, env["mid_x"], env["mid_z"], env["room_w"], env["room_d"], env["ceil_y"] + 1.4)
+	stats["ceil_y"] = env["ceil_y"]
+	stats["lights"] = lights
+	return lights
+
+
+## VOLCANO: fractured basalt floor islands, jagged triangular obsidian shards,
+## segmented lava fissures (emissive, visual-only; the original pit floor and
+## kill plane remain intact), and offset broken lintels.
+static func _variant_volcano(root: Node3D, body: StaticBody3D,
+		stats: Dictionary, rng: RandomNumberGenerator, env: Dictionary) -> int:
+	var basalt := _mat(Color(0.13, 0.12, 0.13), 0.85)
+	var obsidian := _mat(Color(0.055, 0.06, 0.085), 0.35)
+	var lava := _emissive(Color(1.0, 0.19, 0.025))
+	var lights := 0
+	_enclosed_walls(body, stats, env, basalt)
+	# Broken slab mosaic replaces a featureless open pit floor; kept BELOW kill_y.
+	for i in range(16):
+		var x: float = env["rx0"] + 1.5 + fmod(float(i) * 3.7, maxf(1.0, env["room_w"] - 3.0))
+		var z: float = env["rz0"] + 1.3 + fmod(float(i) * 2.9, maxf(1.0, env["room_d"] - 2.6))
+		var sz := Vector3(2.5 + float(i % 3) * 0.4, 0.3, 2.2)
+		_batch_xf(root, "box", _xf(Vector3(x, env["floor_y"] + 0.18, z), Vector3(0, float(i * 23 % 45), float(i % 3) * 2.0), sz), basalt)
+	# Parallel lava fissures below play floor visual height; never cut a hole.
+	for i in range(5):
+		var z: float = env["rz0"] + 2.0 + float(i) * maxf(2.0, (env["room_d"] - 4.0) / 4.0)
+		_box(root, Vector3(env["mid_x"], env["floor_y"] + 0.36, z), Vector3(env["room_w"] * 0.76, 0.07, 0.18), lava)
+		stats["beams"] = int(stats["beams"]) + 1
+	# Obsidian shards clustered against the walls; no route intrusion.
+	for i in range(12):
+		var x: float = env["rx0"] + 1.5 + float(i) * maxf(1.2, env["room_w"] / 12.0)
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 1.1 if side == 0 else env["rz1"] - 1.1
+			var h := 2.5 + float((i + side) % 4) * 0.7
+			_batch_xf(root, "tri", _xf(Vector3(x, env["floor_y"] + h * 0.5, z), Vector3(0, float(i * 29), float(i % 2) * 10.0), Vector3(0.55, h, 0.55)), obsidian)
+			stats["pilasters"] = int(stats["pilasters"]) + 1
+			if i % 4 == 0:
+				lights = _add_light(root, Vector3(x, env["floor_y"] + h, z), Color(1.0, 0.18, 0.02), 2.4, 11.0, lights)
+	# Lava-fed wall vents: emissive mouths and capped orange lights.
+	for i in range(int(env["room_w"] / TORCH_SPACING) + 1):
+		var x: float = env["rx0"] + 2.0 + float(i) * TORCH_SPACING
+		if x > env["rx1"] - 2.0:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 0.6 if side == 0 else env["rz1"] - 0.6
+			_box(root, Vector3(x, env["min_top"] + 3.0, z), Vector3(0.55, 0.8, 0.55), basalt)
+			_box(root, Vector3(x, env["min_top"] + 3.7, z), Vector3(0.28, 0.38, 0.28), lava)
+			stats["torches"] = int(stats["torches"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["min_top"] + 4.0, z), Color(1.0, 0.25, 0.03), 2.2, 10.0, lights)
+	# Jagged broken beams, alternating lengths create a fractured roof profile.
+	for i in range(8):
+		var z: float = env["rz0"] + 1.0 + float(i) * maxf(1.5, (env["room_d"] - 2.0) / 7.0)
+		var len: float = env["room_w"] * (0.42 if i % 2 == 0 else 0.72)
+		var x: float = env["mid_x"] + (env["room_w"] - len) * (0.3 if i % 2 == 0 else -0.25)
+		_box(root, Vector3(x, env["ceil_y"] + 0.45, z), Vector3(len, 0.8, 0.65), basalt)
+		stats["beams"] = int(stats["beams"]) + 1
+	_roof_slab(body, env["mid_x"], env["mid_z"], env["room_w"], env["room_d"], env["ceil_y"] + 1.4)
+	stats["ceil_y"] = env["ceil_y"]
+	stats["lights"] = lights
+	return lights
+
+
+## CRYPT: transverse Romanesque arch ribs and repeated recessed-bone niche
+## grid on the long walls; wall-mounted sarcophagus coffers stay flush to walls.
+static func _variant_crypt(root: Node3D, body: StaticBody3D,
+		stats: Dictionary, rng: RandomNumberGenerator, env: Dictionary) -> int:
+	var stone := _mat(Color(0.35, 0.31, 0.29), 0.95)
+	var bone := _mat(Color(0.72, 0.66, 0.54), 0.82)
+	var lights := 0
+	_enclosed_walls(body, stats, env, stone)
+	# Arch ribs: paired spring columns plus crossbar; tight 5.5m rhythm.
+	var nr := int(env["room_d"] / 5.5)
+	for i in range(nr + 1):
+		var z: float = env["rz0"] + i * 5.5
+		if z > env["rz1"]:
+			break
+		for side in [0, 1]:
+			var x: float = env["rx0"] + 0.55 if side == 0 else env["rx1"] - 0.55
+			_box(root, Vector3(x, env["wall_cy"], z), Vector3(0.8, env["wall_h"], 0.8), bone)
+			stats["pilasters"] = int(stats["pilasters"]) + 1
+		_box(root, Vector3(env["mid_x"], env["ceil_y"] - 0.6, z), Vector3(env["room_w"], 1.0, 0.8), bone)
+		stats["beams"] = int(stats["beams"]) + 1
+	# Bone-niche wall sconces: emissive cores and capped lights.
+	for i in range(int(env["room_w"] / TORCH_SPACING) + 1):
+		var x: float = env["rx0"] + 2.0 + float(i) * TORCH_SPACING
+		if x > env["rx1"] - 2.0:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 0.6 if side == 0 else env["rz1"] - 0.6
+			_box(root, Vector3(x, env["min_top"] + 3.2, z), Vector3(0.42, 0.75, 0.42), bone)
+			_box(root, Vector3(x, env["min_top"] + 3.95, z), Vector3(0.22, 0.32, 0.22), _emissive(Color(0.55, 0.9, 0.55)))
+			stats["torches"] = int(stats["torches"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["min_top"] + 4.15, z), Color(0.5, 0.9, 0.55), 1.8, 9.0, lights)
+	# Bone niches and sarcophagus coffers as wall-facing recess frames.
+	for side in [0, 1]:
+		var z: float = env["rz0"] + 0.22 if side == 0 else env["rz1"] - 0.22
+		for row in range(3):
+			for col in range(int(env["room_w"] / 3.4)):
+				var x: float = env["rx0"] + 1.5 + float(col) * 3.4
+				var y: float = env["floor_y"] + env["wall_h"] * (0.22 + float(row) * 0.20)
+				_box(root, Vector3(x, y, z), Vector3(1.1, 0.14, 0.30), bone)
+		# Long shallow sarcophagus lids flush with wall plane.
+		for i in range(3):
+			var x: float = env["rx0"] + 3.0 + float(i) * maxf(3.0, env["room_w"] / 3.0)
+			_box(root, Vector3(x, env["floor_y"] + env["wall_h"] * 0.12, z), Vector3(2.2, 0.18, 0.32), stone)
+	_roof_slab(body, env["mid_x"], env["mid_z"], env["room_w"], env["room_d"], env["ceil_y"] + 1.4)
+	stats["ceil_y"] = env["ceil_y"]
+	stats["lights"] = lights
+	return lights
+
+
+## OASIS: airy open perimeter colonnade (full-height invisible collision only),
+## palm-frond fans, and a shallow-looking emissive water channel far below play.
+static func _variant_oasis(root: Node3D, body: StaticBody3D,
+		stats: Dictionary, rng: RandomNumberGenerator, env: Dictionary) -> int:
+	var sandstone := _mat(Color(0.73, 0.59, 0.36), 0.92)
+	var frond := _mat(Color(0.22, 0.47, 0.20), 0.86)
+	var water := _emissive(Color(0.04, 0.42, 0.62))
+	var lights := 0
+	_open_walls(body, stats, env)
+	# Airy, widely-spaced freestanding columns (13m cadence; no full walls).
+	var n := int(env["room_w"] / 13.0)
+	for i in range(n + 1):
+		var x: float = env["rx0"] + i * 13.0
+		if x > env["rx1"]:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 1.1 if side == 0 else env["rz1"] - 1.1
+			var h: float = env["wall_h"] * 0.72
+			_batch_xf(root, "cyl", _xf(Vector3(x, env["floor_y"] + h * 0.5, z), Vector3.ZERO, Vector3(0.75, h, 0.75)), sandstone)
+			# Fan of 5 palm fronds around the crown, all visual-only.
+			for k in range(5):
+				var ang: float = float(k) * 72.0
+				var rad := deg_to_rad(ang)
+				var p := Vector3(x + cos(rad) * 1.0, env["floor_y"] + h + 0.9, z + sin(rad) * 1.0)
+				_batch_xf(root, "box", _xf(p, Vector3(0, ang, 32.0 if k % 2 == 0 else -32.0), Vector3(0.22, 2.0, 0.75)), frond)
+			stats["pilasters"] = int(stats["pilasters"]) + 1
+			if i % 2 == 0:
+				lights = _add_light(root, Vector3(x, env["floor_y"] + h, z), Color(1.0, 0.79, 0.45), 1.4, 12.0, lights)
+	# Hanging oil lanterns on the open colonnade: emissive + capped lights.
+	for i in range(int(env["room_w"] / TORCH_SPACING) + 1):
+		var x: float = env["rx0"] + 2.0 + float(i) * TORCH_SPACING
+		if x > env["rx1"] - 2.0:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 0.6 if side == 0 else env["rz1"] - 0.6
+			_box(root, Vector3(x, env["min_top"] + 3.4, z), Vector3(0.12, 0.8, 0.12), sandstone)
+			_box(root, Vector3(x, env["min_top"] + 2.85, z), Vector3(0.32, 0.42, 0.32), _emissive(env["accent"]))
+			stats["torches"] = int(stats["torches"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["min_top"] + 2.7, z), Color(1.0, 0.72, 0.3), 1.8, 10.0, lights)
+	# Visual water trench on pit floor only; kill_y and route remain unchanged.
+	_box(root, Vector3(env["mid_x"], env["floor_y"] + 0.16, env["mid_z"]),
+		Vector3(env["room_w"] * 0.84, 0.06, 1.8), water)
+	stats["beams"] = 1
+	# Palm canopy lattice high overhead; not a solid ceiling.
+	for i in range(4):
+		var z: float = env["rz0"] + env["room_d"] * (0.18 + float(i) * 0.2)
+		_box(root, Vector3(env["mid_x"], env["ceil_y"] + 0.5, z), Vector3(env["room_w"] * 0.65, 0.28, 0.4), frond)
+		stats["beams"] = int(stats["beams"]) + 1
+	_roof_slab(body, env["mid_x"], env["mid_z"], env["room_w"], env["room_d"], env["ceil_y"] + 1.4)
+	stats["ceil_y"] = env["ceil_y"]
+	stats["lights"] = lights
+	return lights
+
+
+## SKY: exposed open colonnade with separated tall supports and floating
+## cloud-like accents; unlike OASIS it has no canopy beams or wall finish.
+static func _variant_sky(root: Node3D, body: StaticBody3D,
+		stats: Dictionary, rng: RandomNumberGenerator, env: Dictionary) -> int:
+	var cloud := _mat(Color(0.88, 0.92, 0.99), 0.75)
+	var stone := _mat(env["stone"], 0.72)
+	var lights := 0
+	_open_walls(body, stats, env)
+	# Four-corner open pavilion with 18m rhythm, leaving broad gaps.
+	var n := int(env["room_w"] / 18.0)
+	for i in range(n + 1):
+		var x: float = env["rx0"] + i * 18.0
+		if x > env["rx1"]:
+			break
+		for z in [env["rz0"] + 0.9, env["rz1"] - 0.9]:
+			var h: float = env["wall_h"] * 0.88
+			_batch_xf(root, "hex", _xf(Vector3(x, env["floor_y"] + h * 0.5, z), Vector3.ZERO, Vector3(1.25, h, 1.25)), stone)
+			_box(root, Vector3(x, env["floor_y"] + h + 0.5, z), Vector3(2.0, 0.6, 2.0), cloud)
+			stats["pilasters"] = int(stats["pilasters"]) + 1
+			if i % 2 == 0:
+				lights = _add_light(root, Vector3(x, env["floor_y"] + h, z), Color(0.72, 0.86, 1.0), 1.8, 12.0, lights)
+	# Wind-lantern posts on the open colonnade: emissive cores + capped lights.
+	for i in range(int(env["room_w"] / TORCH_SPACING) + 1):
+		var x: float = env["rx0"] + 2.0 + float(i) * TORCH_SPACING
+		if x > env["rx1"] - 2.0:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 0.6 if side == 0 else env["rz1"] - 0.6
+			_box(root, Vector3(x, env["min_top"] + 3.2, z), Vector3(0.16, 0.9, 0.16), stone)
+			_box(root, Vector3(x, env["min_top"] + 4.0, z), Vector3(0.3, 0.38, 0.3), _emissive(Color(0.65, 0.85, 1.0)))
+			stats["torches"] = int(stats["torches"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["min_top"] + 4.2, z), Color(0.65, 0.85, 1.0), 1.8, 11.0, lights)
+	# Floating cloud puffs above the play route (all well above ceil_y).
+	for i in range(14):
+		var x: float = env["rx0"] + fmod(float(i) * 5.7, env["room_w"])
+		var z: float = env["rz0"] + fmod(float(i) * 3.9, env["room_d"])
+		var y: float = env["ceil_y"] + 2.0 + float(i % 3) * 0.65
+		_batch_xf(root, "sph", _xf(Vector3(x, y, z), Vector3.ZERO, Vector3(2.2, 0.85, 1.6)), cloud)
+		stats["beams"] = int(stats["beams"]) + 1
+	_roof_slab(body, env["mid_x"], env["mid_z"], env["room_w"], env["room_d"], env["ceil_y"] + 4.5)
+	stats["ceil_y"] = env["ceil_y"]
+	stats["lights"] = lights
+	return lights
+
+
+## ABYSS: heavy deep-pit aesthetic with tilted broken wall slabs and hanging
+## chain lines; slabs hug perimeter, chains are vertical at wall edges only.
+static func _variant_abyss(root: Node3D, body: StaticBody3D,
+		stats: Dictionary, rng: RandomNumberGenerator, env: Dictionary) -> int:
+	var dark := _mat(Color(0.055, 0.065, 0.11), 0.32)
+	var metal := _mat(Color(0.23, 0.25, 0.31), 0.38)
+	var glow := _emissive(Color(0.26, 0.05, 0.42))
+	var lights := 0
+	_enclosed_walls(body, stats, env, dark)
+	# Repeating leaning monolith slabs, tilted toward the walls, not the route.
+	for i in range(12):
+		var x: float = env["rx0"] + 1.2 + float(i) * maxf(1.3, env["room_w"] / 12.0)
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 0.65 if side == 0 else env["rz1"] - 0.65
+			var tilt: float = 7.0 if (i + side) % 2 == 0 else -7.0
+			_batch_xf(root, "box", _xf(Vector3(x, env["wall_cy"], z), Vector3(0, float(i * 13), tilt), Vector3(1.2, env["wall_h"] * 0.68, 0.8)), dark)
+			stats["pilasters"] = int(stats["pilasters"]) + 1
+		# Hanging segmented chains, entirely above floor and near wall line.
+		if i % 2 == 0:
+			var ytop: float = env["ceil_y"] - 0.8
+			var ybottom: float = env["floor_y"] + env["wall_h"] * 0.58
+			var chain_z: float = env["rz0"] + 0.95 if i % 4 == 0 else env["rz1"] - 0.95
+			for j in range(7):
+				var y: float = lerpf(ytop, ybottom, float(j) / 6.0)
+				_batch_xf(root, "cyl", _xf(Vector3(x, y, chain_z), Vector3(0, 0, 8.0 if j % 2 == 0 else -8.0), Vector3(0.13, 0.48, 0.13)), metal)
+			_box(root, Vector3(x, ybottom, chain_z), Vector3(0.65, 0.18, 0.65), glow)
+	# Violet abyssal wall braziers: emissive cores and capped lights.
+	for i in range(int(env["room_w"] / TORCH_SPACING) + 1):
+		var x: float = env["rx0"] + 2.0 + float(i) * TORCH_SPACING
+		if x > env["rx1"] - 2.0:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 0.6 if side == 0 else env["rz1"] - 0.6
+			_box(root, Vector3(x, env["min_top"] + 3.1, z), Vector3(0.45, 0.75, 0.45), metal)
+			_box(root, Vector3(x, env["min_top"] + 3.85, z), Vector3(0.24, 0.34, 0.24), glow)
+			stats["torches"] = int(stats["torches"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["min_top"] + 4.1, z), Color(0.55, 0.15, 0.8), 2.0, 10.0, lights)
+	_roof_slab(body, env["mid_x"], env["mid_z"], env["room_w"], env["room_d"], env["ceil_y"] + 1.4)
+	stats["beams"] = 1
+	stats["ceil_y"] = env["ceil_y"]
+	stats["lights"] = lights
+	return lights
+
+
+## TREASURE: gilded vaulted hall with hexagonal ornate shafts, stepped capitals,
+## repeated gold ceiling coffers, and central medallions well above play.
+static func _variant_treasure(root: Node3D, body: StaticBody3D,
+		stats: Dictionary, rng: RandomNumberGenerator, env: Dictionary) -> int:
+	var gold := _mat(Color(0.72, 0.49, 0.12), 0.42)
+	var bright := _emissive(Color(1.0, 0.68, 0.13))
+	var stone := _mat(Color(0.40, 0.31, 0.20), 0.82)
+	var lights := 0
+	_enclosed_walls(body, stats, env, stone)
+	var n := int(env["room_w"] / 7.0)
+	for i in range(n + 1):
+		var x: float = env["rx0"] + i * 7.0
+		if x > env["rx1"]:
+			break
+		for z in [env["rz0"] + 0.65, env["rz1"] - 0.65]:
+			var h: float = env["wall_h"] * 0.84
+			_batch_xf(root, "hex", _xf(Vector3(x, env["floor_y"] + h * 0.5, z), Vector3.ZERO, Vector3(1.1, h, 1.1)), gold)
+			# Three stepped capital bands: recognizably ornate rather than plain boxes.
+			for k in range(3):
+				var band := 1.4 - float(k) * 0.2
+				_box(root, Vector3(x, env["ceil_y"] - 1.2 + float(k) * 0.42, z), Vector3(band, 0.34, band), bright if k == 1 else gold)
+			stats["pilasters"] = int(stats["pilasters"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["ceil_y"] - 0.1, z), Color(1.0, 0.65, 0.2), 1.7, 11.0, lights)
+	# Gilded wall sconces: emissive flames and capped warm lights.
+	for i in range(int(env["room_w"] / TORCH_SPACING) + 1):
+		var x: float = env["rx0"] + 2.0 + float(i) * TORCH_SPACING
+		if x > env["rx1"] - 2.0:
+			break
+		for side in [0, 1]:
+			var z: float = env["rz0"] + 0.6 if side == 0 else env["rz1"] - 0.6
+			_box(root, Vector3(x, env["min_top"] + 3.2, z), Vector3(0.42, 0.8, 0.42), gold)
+			_box(root, Vector3(x, env["min_top"] + 4.0, z), Vector3(0.24, 0.34, 0.24), bright)
+			stats["torches"] = int(stats["torches"]) + 1
+			if i % 3 == 0:
+				lights = _add_light(root, Vector3(x, env["min_top"] + 4.2, z), Color(1.0, 0.68, 0.18), 2.0, 10.0, lights)
+	# Vaulted coffer grid in ceiling plane, well above jump route.
+	for ix in range(int(env["room_w"] / 3.0)):
+		for iz in range(int(env["room_d"] / 3.0)):
+			var x: float = env["rx0"] + 1.5 + float(ix) * 3.0
+			var z: float = env["rz0"] + 1.5 + float(iz) * 3.0
+			_box(root, Vector3(x, env["ceil_y"] + 0.55, z), Vector3(2.35, 0.28, 2.35), gold)
+			_box(root, Vector3(x, env["ceil_y"] + 0.75, z), Vector3(0.45, 0.12, 0.45), bright)
+			stats["beams"] = int(stats["beams"]) + 1
+	_roof_slab(body, env["mid_x"], env["mid_z"], env["room_w"], env["room_d"], env["ceil_y"] + 1.4)
+	stats["ceil_y"] = env["ceil_y"]
+	stats["lights"] = lights
+	return lights
 
 
 ## SKYCITY: open sky over a marble terrace -- low balustrade perimeter,
@@ -1125,12 +1661,22 @@ static func _flush_batch(root: Node3D) -> void:
 		match String(g["kind"]):
 			"conedn":
 				mm.mesh = _cone_dn_mesh_get()
+			"coneup":
+				mm.mesh = _cone_up_mesh_get()
+			"hex":
+				mm.mesh = _hex_mesh_get()
+			"tri":
+				mm.mesh = _tri_mesh_get()
+			"cyl":
+				mm.mesh = _cyl_mesh_get()
+			"sph":
+				mm.mesh = _sph_mesh_get()
 			_:
 				mm.mesh = _box_mesh_get()
 		mm.instance_count = xf.size()
 		var i := 0
 		for it0 in xf:
-			mm.set_instance_transform(i, _scale_basis(it0["pos"], it0["size"]))
+			mm.set_instance_transform(i, it0["xf"])
 			i += 1
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
