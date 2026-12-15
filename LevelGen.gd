@@ -19,6 +19,12 @@ const MOVER_SIZE := 3.0
 const DIRS: Array[Vector3] = [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]
 const InteriorShell = preload("res://InteriorShell.gd")
 
+## W4 PERF: hard cap on concurrent ambient particles per chamber (dust +
+## torch embers + gas bubbles + sand + treasure sparkle). _make_fx clamps to
+## the remaining allowance so the per-chamber total never exceeds this; the
+## W4 test asserts spawned total <= budget.
+const PARTICLE_BUDGET := 96
+
 const THEMES := [
 	{
 		"name": "TOMB",
@@ -305,6 +311,9 @@ var flame_mat: StandardMaterial3D  # shared torch flame material (energy flicker
 var rune_mat: StandardMaterial3D   # shared rune/accent material (slow pulse)
 var treasure_mats: Array = []      # treasure materials (gold shimmer)
 var treasure_lights: Array = []    # treasure OmniLights (warm pulse)
+var _fx_used := 0                 # W4: particles spawned so far (budget guard)
+var _props_root: Node3D = null    # W4: ThemeProps MultiMesh batch parent
+var _shell_root: Node3D = null    # W4: ShellDressing MultiMesh batch parent
 
 signal finished(final_time: float)
 signal coin_taken(pos: Vector3)
@@ -314,6 +323,13 @@ signal relic_taken(pos: Vector3)
 func _ready() -> void:
 	cfg = LEVELS[clampi(Game.level_index, 0, LEVELS.size() - 1)]
 	theme = THEMES[int(cfg["theme"])]
+	# W4 PERF: MultiMesh batch roots (visual-only decor; collision/nav untouched).
+	_props_root = Node3D.new()
+	_props_root.name = "ThemeProps"
+	add_child(_props_root)
+	_shell_root = Node3D.new()
+	_shell_root.name = "ShellDressing"
+	add_child(_shell_root)
 	_pad(6, 6, 0, "start")
 	for step in cfg["steps"]:
 		_do_step(step)
@@ -325,7 +341,10 @@ func _ready() -> void:
 	kill_y = _min_top - 12.0
 	_build_interior_shell()
 	_build_background()
+	_flush_geo_batch(_props_root)
+	_flush_geo_batch(_shell_root)
 	_build_light()
+	_build_rim_light()
 	_build_dust()
 
 
@@ -392,27 +411,18 @@ func _gap(d: float) -> void:
 func _edge_stripes(center: Vector3, dir: Vector3, right: Vector3, w: float) -> void:
 	var n := maxi(2, int(round(w / 0.5)))
 	var seg := w / float(n)
-	var yellow := StandardMaterial3D.new()
-	yellow.albedo_color = Color(1.0, 0.85, 0.1)
-	yellow.emission_enabled = true
-	yellow.emission = Color(0.9, 0.7, 0.05)
-	yellow.emission_energy_multiplier = 0.7
-	yellow.roughness = 0.6
-	var black := StandardMaterial3D.new()
-	black.albedo_color = Color(0.06, 0.06, 0.06)
-	black.roughness = 0.9
+	# W4 PERF: stripe segments -> MultiMesh batch (yellow emissive / black).
 	for i in range(n):
 		var off := (float(i) - (float(n) - 1.0) / 2.0) * seg
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(
+		var size := Vector3(
 			absf(right.x) * seg + absf(dir.x) * 0.6, 0.08,
 			absf(right.z) * seg + absf(dir.z) * 0.6)
-		mi.mesh = bm
-		mi.position = center + right * off
-		mi.material_override = yellow if i % 2 == 0 else black
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+		if i % 2 == 0:
+			_batch_add(_shell_root, "box", center + right * off, size,
+					Color(1.0, 0.85, 0.1), 0.6, true)
+		else:
+			_batch_add(_shell_root, "box", center + right * off, size,
+					Color(0.06, 0.06, 0.06), 0.9)
 
 
 func _pad(w: float, l: float, dy: float, kind: String) -> void:
@@ -664,21 +674,13 @@ func _spikes(d: float) -> void:
 	area.body_entered.connect(_on_lava_entered)
 	add_child(area)
 	var n := maxi(1, int(d / 0.8))
+	# W4 PERF: spike cones -> MultiMesh batch (shared cone mesh + material).
+	var spike_mat := smat(Color(0.7, 0.72, 0.75), 0.4, false, 1.0, 0.5)
 	for i in range(n):
 		for j in range(3):
-			var mi := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.0
-			cm.bottom_radius = 0.22
-			cm.height = 0.7
-			mi.mesh = cm
-			mi.position = _cursor + dir * (0.4 + 0.8 * i) + right * ((float(j) - 1.0) * 1.2) + Vector3(0, -0.25, 0)
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(0.7, 0.72, 0.75)
-			mat.metallic = 0.5
-			mat.roughness = 0.4
-			mi.material_override = mat
-			add_child(mi)
+			_batch_add(_shell_root, "cone",
+					_cursor + dir * (0.4 + 0.8 * i) + right * ((float(j) - 1.0) * 1.2) + Vector3(0, -0.25, 0),
+					Vector3(0.44, 0.7, 0.44), Color(0.7, 0.72, 0.75), 0.4, false, spike_mat)
 	_cursor += dir * d
 
 
@@ -1557,12 +1559,8 @@ func _spawn_coin(parent: Node3D, lpos: Vector3) -> void:
 	col.shape = sh
 	coin.add_child(col)
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.35
-	cm.bottom_radius = 0.35
-	cm.height = 0.08
-	cm.radial_segments = 16
-	mi.mesh = cm
+	# W4 PERF: share one cylinder mesh across all coins (unique-mesh diet).
+	mi.mesh = _coin_mesh_get()
 	mi.rotation_degrees = Vector3(90, 0, 0)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(1.0, 0.82, 0.2)
@@ -1593,24 +1591,12 @@ func _build_finish_gate(pad_top_center: Vector3) -> void:
 	area.body_entered.connect(_on_goal_entered)
 	add_child(area)
 	var is_treasure := bool(cfg.get("treasure", false))
+	# W4 PERF: gate pillars -> MultiMesh batch (emissive trim, reads at goal).
+	var pillar_mat := smat(Color(1.0, 0.85, 0.25) if is_treasure else Color(1.0, 0.8, 0.2),
+			0.5, true, 1.6 if is_treasure else 1.0)
 	for px in [-2.8, 2.8]:
-		var pillar := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.6, 4.0, 0.6)
-		pillar.mesh = bm
-		var mat := StandardMaterial3D.new()
-		if is_treasure:
-			mat.albedo_color = Color(1.0, 0.85, 0.25)
-			mat.emission_enabled = true
-			mat.emission = Color(0.9, 0.6, 0.1)
-			mat.emission_energy_multiplier = 1.6
-		else:
-			mat.albedo_color = Color(1.0, 0.8, 0.2)
-			mat.emission_enabled = true
-			mat.emission = Color(0.4, 0.3, 0.05)
-		pillar.material_override = mat
-		pillar.position = pad_top_center + Vector3(px, 2.0, 0)
-		add_child(pillar)
+		_batch_add(_props_root, "box", pad_top_center + Vector3(px, 2.0, 0),
+				Vector3(0.6, 4.0, 0.6), Color(1.0, 0.85, 0.25), 0.5, true, pillar_mat)
 	# W4C-fix: treasure finale gets gold dressing (visual critic blocker) -
 	# a treasure pile + warm golden light so the 30-chamber payoff reads as
 	# special, not a generic finish gate.
@@ -1632,29 +1618,18 @@ func _build_treasure_decor(pad_top_center: Vector3) -> void:
 	gem_mat.emission_enabled = true
 	gem_mat.emission = Color(0.6, 0.1, 0.15)
 	gem_mat.emission_energy_multiplier = 1.0
-	# Central pile: 3 stacked boxes shrinking upward.
+	# Central pile: 3 stacked boxes shrinking upward (W4 PERF: batched).
 	var pile_sizes := [Vector3(1.6, 0.5, 1.6), Vector3(1.1, 0.45, 1.1), Vector3(0.6, 0.4, 0.6)]
 	var y := pad_top_center.y + 0.25
 	for s in pile_sizes:
-		var box := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = s
-		box.mesh = bm
-		box.material_override = gold_mat
-		box.position = pad_top_center + Vector3(0, y, 0)
-		add_child(box)
+		_batch_add(_props_root, "box", pad_top_center + Vector3(0, y, 0), s,
+				Color(1.0, 0.78, 0.15), 0.25, true, gold_mat)
 		y += s.y
-	# Scattered gems around the pile.
+	# Scattered gems around the pile (W4 PERF: batched spheres).
 	for i in range(5):
 		var ang := TAU * float(i) / 5.0
-		var gem := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.16
-		sm.height = 0.32
-		gem.mesh = sm
-		gem.material_override = gem_mat
-		gem.position = pad_top_center + Vector3(cos(ang) * 1.4, 0.35, sin(ang) * 1.4)
-		add_child(gem)
+		_batch_add(_props_root, "sphere", pad_top_center + Vector3(cos(ang) * 1.4, 0.35, sin(ang) * 1.4),
+				Vector3(0.32, 0.32, 0.32), Color(0.9, 0.2, 0.3), 0.5, true, gem_mat)
 	# Warm golden light over the treasure.
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.82, 0.4)
@@ -1715,7 +1690,17 @@ func _build_decorations() -> void:
 func _make_fx(count: int, pos: Vector3, col: Color, lifetime: float,
 		vel_min: float, vel_max: float, up: bool, grav_y: float,
 		box := Vector3.ZERO, spread_deg := 25.0) -> GPUParticles3D:
+	# W4 PERF: hard particle budget — clamp to the remaining allowance so the
+	# per-chamber total never exceeds PARTICLE_BUDGET (mobile perf cap).
+	var room := PARTICLE_BUDGET - _fx_used
+	if count > room:
+		count = maxi(0, room)
 	var gp := GPUParticles3D.new()
+	if count <= 0:
+		gp.amount = 0
+		gp.emitting = false
+		return gp
+	_fx_used += count
 	gp.amount = count
 	gp.lifetime = lifetime
 	gp.emitting = true
@@ -1732,9 +1717,8 @@ func _make_fx(count: int, pos: Vector3, col: Color, lifetime: float,
 		ppm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 		ppm.emission_box_extents = box
 	gp.process_material = ppm
-	var pm := BoxMesh.new()
-	pm.size = Vector3(0.07, 0.07, 0.07)
-	gp.draw_pass_1 = pm
+	# W4 PERF: share one particle mesh across all emitters.
+	gp.draw_pass_1 = _particle_mesh()
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = col
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1792,15 +1776,10 @@ func _build_rune_stones() -> void:
 		if i % 3 != 1:
 			continue
 		var p: Vector3 = nav[i]["pos"]
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.35, 0.55, 0.14)
-		mi.mesh = bm
+		# W4 PERF: rune slab -> MultiMesh batch (shares animated rune_mat).
 		# nav y = pad-top + 0.6; stone half-height 0.275 -> sits on the pad.
-		mi.position = p + Vector3(-1.7, -0.32, 0.9)
-		mi.material_override = rune_mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+		_batch_add(_shell_root, "box", p + Vector3(-1.7, -0.32, 0.9),
+				Vector3(0.35, 0.55, 0.14), accent, 0.5, true, rune_mat)
 
 
 ## Tomb torches: emissive flame posts along the path (visual only).
@@ -1813,46 +1792,29 @@ func _build_torches(flame_col := Color(1.0, 0.6, 0.2), light_col := Color(1.0, 0
 	flame_mat.emission_enabled = true
 	flame_mat.emission = flame_col
 	flame_mat.emission_energy_multiplier = 2.0
-	var bowl_mat := StandardMaterial3D.new()
-	bowl_mat.albedo_color = Color(0.25, 0.20, 0.16)
-	bowl_mat.metallic = 0.6
-	bowl_mat.roughness = 0.5
+	var bowl_mat := smat(Color(0.25, 0.20, 0.16), 0.5, false, 1.0, 0.6)
+	var pole_mat := smat(Color(0.3, 0.22, 0.15), 0.9)
 	for i in range(nav.size()):
 		if i % 2 != 0:
 			continue
 		var p: Vector3 = nav[i]["pos"]
-		var pole := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.15, 1.4, 0.15)
-		pole.mesh = bm
-		pole.position = p + Vector3(1.8, 0.1, 0.0)
-		var pm := StandardMaterial3D.new()
-		pm.albedo_color = Color(0.3, 0.22, 0.15)
-		pole.material_override = pm
-		add_child(pole)
+		# W4 PERF: pole/bowl/flame -> MultiMesh batch (flame shares the
+		# animated flame_mat; flicker stays one material write).
+		_batch_add(_shell_root, "box", p + Vector3(1.8, 0.1, 0.0),
+				Vector3(0.15, 1.4, 0.15), Color(0.3, 0.22, 0.15), 0.9, false, pole_mat)
 		# W5A: brazier bowl accent under the flame (geometry detail).
-		var bowl := MeshInstance3D.new()
-		var wm := BoxMesh.new()
-		wm.size = Vector3(0.44, 0.16, 0.44)
-		bowl.mesh = wm
-		bowl.position = p + Vector3(1.8, 0.80, 0.0)
-		bowl.material_override = bowl_mat
-		add_child(bowl)
-		var flame := MeshInstance3D.new()
-		var fm := BoxMesh.new()
-		fm.size = Vector3(0.3, 0.4, 0.3)
-		flame.mesh = fm
-		flame.position = p + Vector3(1.8, 0.95, 0.0)
-		flame.material_override = flame_mat
-		add_child(flame)
-		# W5A: rising ember accents (6 particles, cheap).
-		add_child(_make_fx(6, flame.position + Vector3(0, 0.25, 0),
+		_batch_add(_shell_root, "box", p + Vector3(1.8, 0.80, 0.0),
+				Vector3(0.44, 0.16, 0.44), Color(0.25, 0.20, 0.16), 0.5, false, bowl_mat)
+		_batch_add(_shell_root, "box", p + Vector3(1.8, 0.95, 0.0),
+				Vector3(0.3, 0.4, 0.3), flame_col, 0.5, true, flame_mat)
+		# W5A: rising ember accents (6 particles, budget-guarded).
+		add_child(_make_fx(6, p + Vector3(1.8, 1.2, 0.0),
 				Color(flame_col.r, flame_col.g, flame_col.b, 0.9),
 				1.1, 0.35, 0.8, true, 0.15, Vector3.ZERO, 20.0))
 		# Real warm point light so torches pool light on the stone instead
 		# of being a glowing cube only. Shadows off (mobile perf budget).
 		var glow := OmniLight3D.new()
-		glow.position = flame.position + Vector3(0, 0.3, 0)
+		glow.position = p + Vector3(1.8, 1.25, 0.0)
 		glow.light_color = light_col
 		glow.light_energy = 2.6
 		glow.omni_range = 8.0
@@ -2048,20 +2010,145 @@ func _spawn_theme_prop(world: String, x: float, y: float, z: float, rng: RandomN
 			_rock(x, y, z, rng, theme["stone"])
 
 
+## ---------------------------------------------------------------------------
+## W4 PERF: MultiMesh geometry batching (visual-only decor). Static decorative
+## meshes are recorded per (parent, kind, material) and flushed into
+## MultiMeshInstance3D, collapsing thousands of unique BoxMesh/CylinderMesh
+## resources into a handful of shared meshes. Collision geometry, nav paths and
+## animated/dynamic objects are NEVER batched (the headless bot depends on
+## them). Mirrors 002-obby's _flush_geo_batch pattern.
+## ---------------------------------------------------------------------------
+static var _box_mesh: BoxMesh = null
+static var _cone_mesh: CylinderMesh = null
+static var _sphere_mesh: SphereMesh = null
+static var _coin_mesh: CylinderMesh = null
+static var _particle_mesh_cache: BoxMesh = null
+static var _mat_cache := {}
+static var _geo_batch := {}
+
+
+static func mesh_box() -> BoxMesh:
+	if _box_mesh == null:
+		_box_mesh = BoxMesh.new()
+		_box_mesh.size = Vector3.ONE
+	return _box_mesh
+
+
+static func mesh_cone() -> CylinderMesh:
+	if _cone_mesh == null:
+		_cone_mesh = CylinderMesh.new()
+		_cone_mesh.top_radius = 0.0
+		_cone_mesh.bottom_radius = 0.5
+		_cone_mesh.height = 1.0
+		_cone_mesh.radial_segments = 8
+	return _cone_mesh
+
+
+static func mesh_sphere() -> SphereMesh:
+	if _sphere_mesh == null:
+		_sphere_mesh = SphereMesh.new()
+		_sphere_mesh.radius = 0.5
+		_sphere_mesh.height = 1.0
+		_sphere_mesh.radial_segments = 8
+		_sphere_mesh.rings = 6
+	return _sphere_mesh
+
+
+static func _coin_mesh_get() -> CylinderMesh:
+	if _coin_mesh == null:
+		_coin_mesh = CylinderMesh.new()
+		_coin_mesh.top_radius = 0.35
+		_coin_mesh.bottom_radius = 0.35
+		_coin_mesh.height = 0.08
+		_coin_mesh.radial_segments = 16
+	return _coin_mesh
+
+
+static func _particle_mesh() -> BoxMesh:
+	if _particle_mesh_cache == null:
+		_particle_mesh_cache = BoxMesh.new()
+		_particle_mesh_cache.size = Vector3(0.07, 0.07, 0.07)
+	return _particle_mesh_cache
+
+
+static func _scale_basis(pos: Vector3, size: Vector3) -> Transform3D:
+	return Transform3D(Basis(Vector3(size.x, 0, 0), Vector3(0, size.y, 0), Vector3(0, 0, size.z)), pos)
+
+
+static func smat(col: Color, rough := 0.9, emis := false, emis_mult := 1.0, metallic := 0.0) -> StandardMaterial3D:
+	var key := "%s|%s|%s|%s|%s" % [col, rough, emis, emis_mult, metallic]
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
+	m.metallic = metallic
+	if emis:
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = emis_mult
+	_mat_cache[key] = m
+	return m
+
+
+## Record one visual-only instance for batching. `parent` is the batch root
+## (ThemeProps / ShellDressing). kind: "box" | "cone" | "sphere".
+static func _batch_add(parent: Node3D, kind: String, pos: Vector3, size: Vector3,
+		col: Color, rough := 0.9, emis := false,
+		mat: StandardMaterial3D = null) -> void:
+	if parent == null:
+		return
+	if not _geo_batch.has(parent):
+		_geo_batch[parent] = []
+	(_geo_batch[parent] as Array).append({
+		"kind": kind, "pos": pos, "size": size, "col": col,
+		"rough": rough, "emis": emis, "mat": mat})
+
+
+## Flush recorded instances of `parent` into MultiMeshInstance3D children.
+static func _flush_geo_batch(parent: Node3D) -> void:
+	if parent == null or not _geo_batch.has(parent):
+		return
+	var items: Array = _geo_batch[parent]
+	_geo_batch.erase(parent)
+	if items.is_empty():
+		return
+	var groups := {}
+	for it0 in items:
+		var mat0: StandardMaterial3D = it0["mat"]
+		if mat0 == null:
+			mat0 = smat(it0["col"], float(it0["rough"]), bool(it0["emis"]))
+		var gkey := String(it0["kind"]) + "|" + str(mat0.get_instance_id())
+		if not groups.has(gkey):
+			groups[gkey] = {"kind": String(it0["kind"]), "mat": mat0, "xf": []}
+		(groups[gkey]["xf"] as Array).append(it0)
+	for gk in groups:
+		var g: Dictionary = groups[gk]
+		var xf: Array = g["xf"]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		match String(g["kind"]):
+			"cone":
+				mm.mesh = mesh_cone()
+			"sphere":
+				mm.mesh = mesh_sphere()
+			_:
+				mm.mesh = mesh_box()
+		mm.instance_count = xf.size()
+		var i := 0
+		for it0 in xf:
+			mm.set_instance_transform(i, _scale_basis(it0["pos"], it0["size"]))
+			i += 1
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = g["mat"]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mmi)
+
+
 func _prop_box(x: float, y: float, z: float, size: Vector3, col: Color, rough := 0.9, emissive := false) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.position = Vector3(x, y, z)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.roughness = rough
-	if emissive:
-		mat.emission_enabled = true
-		mat.emission = col * 0.6
-	mi.material_override = mat
-	add_child(mi)
+	# W4 PERF: decorative prop -> MultiMesh batch (no collision, no shadow).
+	_batch_add(_props_root, "box", Vector3(x, y, z), size, col, rough, emissive)
 
 
 func _pillar(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
@@ -2069,6 +2156,9 @@ func _pillar(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
 	var c: Color = theme["stone"]
 	_prop_box(x, y + 0.2, z, Vector3(1.1, 0.4, 1.1), c.darkened(0.1))
 	_prop_box(x, y + 0.4 + h / 2.0, z, Vector3(0.7, h, 0.7), c)
+	# W4 VISUAL: emissive trim band near the capital (reads at a glance).
+	_prop_box(x, y + 0.4 + h - 0.15, z, Vector3(0.78, 0.12, 0.78),
+			theme.get("accent", c), 0.5, true)
 	if rng.randf() < 0.5:
 		_prop_box(x + rng.randf_range(-1.2, 1.2), y + 0.25, z + rng.randf_range(-1.2, 1.2),
 				Vector3(0.6, 0.5, 0.6), c.darkened(0.15))
@@ -2100,6 +2190,8 @@ func _ice(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
 	var c := Color(0.55, 0.80, 0.95)
 	_prop_box(x, y + h / 2.0, z, Vector3(0.5, h, 0.5), c, 0.3)
 	_prop_box(x + 0.4, y + h * 0.35, z + 0.3, Vector3(0.35, h * 0.6, 0.35), c, 0.3)
+	# W4 VISUAL: emissive frosty core glow inside the ice.
+	_prop_box(x, y + h * 0.55, z, Vector3(0.22, h * 0.4, 0.22), c.lightened(0.3), 0.4, true)
 
 
 func _obsidian(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
@@ -2190,6 +2282,9 @@ func _crystal(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
 func _spire(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
 	var h := rng.randf_range(2.0, 3.8)
 	_prop_box(x, y + h / 2.0, z, Vector3(0.6, h, 0.6), theme["stone"].darkened(0.2), 0.95)
+	# W4 VISUAL: emissive crystal tip (glowing spire accent).
+	_prop_box(x, y + h - 0.1, z, Vector3(0.3, 0.5, 0.3),
+			theme.get("accent", Color(0.6, 0.8, 1.0)), 0.5, true)
 
 
 ## Distant desaturated backdrop so the chamber does not visibly end at the course.
@@ -2254,6 +2349,23 @@ func _build_light() -> void:
 	e.fog_density = float(theme.get("fog", 0.005))
 	env.environment = e
 	add_child(env)
+
+
+## W4 VISUAL: per-chamber rim light — a cool accent from above-behind the
+## spawn so theme geometry reads at a glance (mirrors 002-obby rim light).
+## Visual only; respects the mobile light budget (one accent light/chamber).
+func _build_rim_light() -> void:
+	if nav.is_empty():
+		return
+	var rim := OmniLight3D.new()
+	rim.name = "RimLight"
+	var accent: Color = theme.get("accent", Color(0.5, 0.9, 0.6))
+	rim.light_color = accent
+	rim.light_energy = 1.4
+	rim.omni_range = 22.0
+	rim.shadow_enabled = false
+	rim.position = nav[0]["pos"] + Vector3(0, 6.0, 0)
+	add_child(rim)
 
 
 func _physics_process(delta: float) -> void:

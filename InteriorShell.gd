@@ -66,7 +66,46 @@ const PROP_MANIFEST := [
 ## min_top (float), kill_y (float), theme (Dictionary), level_index (int),
 ## spawn (Vector3), goal (Vector3). Returns the stats Dictionary (see
 ## tools/test_shell_runner.gd for the contract).
+## ---------------------------------------------------------------------------
+## W4 PERF: MultiMesh batching for shell dressing (visual-only). _box visuals
+## and icicles are recorded and flushed into MultiMeshInstance3D under a
+## "ShellBatch" node. Collision (walls/roof) is NEVER batched.
+## ---------------------------------------------------------------------------
+static var _box_mesh: BoxMesh = null
+static var _cone_dn_mesh: CylinderMesh = null
+static var _mat_cache := {}
+static var _emis_cache := {}
+static var _batch := {}
+
+
+static func _box_mesh_get() -> BoxMesh:
+	if _box_mesh == null:
+		_box_mesh = BoxMesh.new()
+		_box_mesh.size = Vector3.ONE
+	return _box_mesh
+
+
+static func _cone_dn_mesh_get() -> CylinderMesh:
+	if _cone_dn_mesh == null:
+		_cone_dn_mesh = CylinderMesh.new()
+		_cone_dn_mesh.top_radius = 0.5
+		_cone_dn_mesh.bottom_radius = 0.0
+		_cone_dn_mesh.height = 1.0
+		_cone_dn_mesh.radial_segments = 8
+	return _cone_dn_mesh
+
+
+static func _scale_basis(pos: Vector3, size: Vector3) -> Transform3D:
+	return Transform3D(Basis(Vector3(size.x, 0, 0), Vector3(0, size.y, 0), Vector3(0, 0, size.z)), pos)
+
+
 static func build(root: Node3D, ctx: Dictionary) -> Dictionary:
+	var stats := _build_shell(root, ctx)
+	_flush_batch(root)
+	return stats
+
+
+static func _build_shell(root: Node3D, ctx: Dictionary) -> Dictionary:
 	var nav: Array = ctx["nav"]
 	var boxes: Array = ctx["boxes"]
 	var min_top: float = ctx["min_top"]
@@ -211,9 +250,9 @@ static func build(root: Node3D, ctx: Dictionary) -> Dictionary:
 				root.add_child(inst)
 				stats["torches"] = int(stats["torches"]) + 1
 				# Emissive flame tip + every 3rd sconce gets a real light.
-				var flame := _box(root, inst.position + Vector3(0, 1.05, 0.0),
+				# W4 PERF: flame tip -> batched box (emissive accent).
+				_batch_box(root, "box", inst.position + Vector3(0, 1.05, 0.0),
 					Vector3(0.22, 0.3, 0.22), _emissive(accent))
-				flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if lights < LIGHT_CAP - 2 and i % 3 == 0:
 					var glow := OmniLight3D.new()
 					glow.position = inst.position + Vector3(0, 1.1, 0)
@@ -351,34 +390,46 @@ static func _load_prop(fname: String) -> PackedScene:
 
 
 static func _mat(col: Color, rough: float) -> StandardMaterial3D:
+	# W4 PERF: cache materials by (color, roughness) — shell dressing reuses
+	# a small palette, collapsing thousands of material instances.
+	var key := "%s|%s" % [col, rough]
+	if _mat_cache.has(key):
+		return _mat_cache[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.roughness = rough
+	_mat_cache[key] = m
 	return m
 
 
 static func _emissive(col: Color) -> StandardMaterial3D:
+	var key := "E%s" % col
+	if _emis_cache.has(key):
+		return _emis_cache[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.emission_enabled = true
 	m.emission = col
 	m.emission_energy_multiplier = 1.6
+	_emis_cache[key] = m
 	return m
 
 
-## Visual-only box (no collision), parented to `root`.
+## Visual-only box (no collision), batched into a MultiMesh (W4 PERF).
 static func _box(root: Node3D, pos: Vector3, size: Vector3,
-		mat: StandardMaterial3D) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.position = pos
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
-	return mi
+		mat: StandardMaterial3D) -> void:
+	_batch_box(root, "box", pos, size, mat)
+
+
+## Batch recorder: visual-only geometry under `root`, flushed by _flush_batch.
+static func _batch_box(root: Node3D, kind: String, pos: Vector3,
+		size: Vector3, mat: StandardMaterial3D) -> void:
+	var key := root.get_instance_id()
+	if not _batch.has(key):
+		_batch[key] = {"root": root, "items": []}
+	(_batch[key]["items"] as Array).append(
+		{"kind": kind, "pos": pos, "size": size, "mat": mat})
 
 
 ## Collision wall: visual box + matching BoxShape3D in the shell body.
@@ -640,16 +691,10 @@ static func _variant_snow(root: Node3D, body: StaticBody3D,
 		stats["beams"] = int(stats["beams"]) + 1
 		for k in range(3):
 			var ix: float = env["rx0"] + rng.randf_range(1.0, env["room_w"] - 1.0)
-			var ic := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.16
-			cm.bottom_radius = 0.0
-			cm.height = rng.randf_range(0.7, 1.4)
-			ic.mesh = cm
-			ic.position = Vector3(ix, env["ceil_y"] - cm.height / 2.0, bz)
-			ic.material_override = ice_mat
-			ic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(ic)
+			# W4 PERF: icicle -> batched downward cone (shared mesh).
+			var ih := rng.randf_range(0.7, 1.4)
+			_batch_box(root, "conedn", Vector3(ix, env["ceil_y"] - ih / 2.0, bz),
+				Vector3(0.32, ih, 0.32), ice_mat)
 	_roof_slab(body, env["mid_x"], env["mid_z"], env["room_w"], env["room_d"],
 		env["ceil_y"] + 1.4)
 	stats["ceil_y"] = env["ceil_y"]
@@ -1051,3 +1096,44 @@ static func _variant_grand_hall(root: Node3D, body: StaticBody3D,
 	stats["ceil_y"] = gh_ceil
 	stats["lights"] = lights
 	return lights
+
+## Flush recorded shell-dressing boxes under `root` into MultiMeshInstance3D
+## children of a "ShellBatch" node (W4 PERF). Collision is never batched.
+static func _flush_batch(root: Node3D) -> void:
+	var key := root.get_instance_id()
+	if not _batch.has(key):
+		return
+	var items: Array = _batch[key]["items"]
+	_batch.erase(key)
+	if items.is_empty():
+		return
+	var container := Node3D.new()
+	container.name = "ShellBatch"
+	root.add_child(container)
+	var groups := {}
+	for it0 in items:
+		var mat0: StandardMaterial3D = it0["mat"]
+		var gkey := String(it0["kind"]) + "|" + str(mat0.get_instance_id())
+		if not groups.has(gkey):
+			groups[gkey] = {"kind": String(it0["kind"]), "mat": mat0, "xf": []}
+		(groups[gkey]["xf"] as Array).append(it0)
+	for gk in groups:
+		var g: Dictionary = groups[gk]
+		var xf: Array = g["xf"]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		match String(g["kind"]):
+			"conedn":
+				mm.mesh = _cone_dn_mesh_get()
+			_:
+				mm.mesh = _box_mesh_get()
+		mm.instance_count = xf.size()
+		var i := 0
+		for it0 in xf:
+			mm.set_instance_transform(i, _scale_basis(it0["pos"], it0["size"]))
+			i += 1
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = g["mat"]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		container.add_child(mmi)

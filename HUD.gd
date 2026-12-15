@@ -38,6 +38,8 @@ var _pause_panel: ColorRect
 var _flash: ColorRect
 var _joy: Joystick
 var _start_banner: PanelContainer
+var _vignette: TextureRect
+var _progress: ProgressBar
 
 @onready var player: CharacterBody3D = get_parent().get_node("Player")
 
@@ -116,6 +118,24 @@ func _on_cam_pressed() -> void:
 
 
 func _build_ui() -> void:
+	# W4 VISUAL: radial vignette (dark corners) — depth + focus, mirrors
+	# 001/002 polish. Built first so everything renders on top of it.
+	_vignette = TextureRect.new()
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	var vgrad := Gradient.new()
+	vgrad.offsets = PackedFloat32Array([0.0, 1.0])
+	vgrad.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0.5)])
+	var vgt := GradientTexture2D.new()
+	vgt.gradient = vgrad
+	vgt.fill = GradientTexture2D.FILL_RADIAL
+	vgt.fill_from = Vector2(0.5, 0.5)
+	vgt.fill_to = Vector2(0.5, 0.0)
+	vgt.width = 256
+	vgt.height = 256
+	_vignette.texture = vgt
+	add_child(_vignette)
 	var topbg := ColorRect.new()
 	topbg.color = Color(0, 0, 0, 0.35)
 	topbg.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -282,6 +302,20 @@ func _build_ui() -> void:
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toast_label)
 
+	# W4 VISUAL: course-progress bar (chamber completion), mirrors 001/002.
+	_progress = ProgressBar.new()
+	_progress.min_value = 0.0
+	_progress.max_value = 1.0
+	_progress.value = 0.0
+	_progress.show_percentage = false
+	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_progress.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_progress.offset_left = 18.0
+	_progress.offset_right = -18.0
+	_progress.offset_top = 64.0
+	_progress.offset_bottom = 70.0
+	add_child(_progress)
+
 	# Jump key: same footprint as the joystick disc, 1.5x effective radius.
 	_jump_button = JumpButton.new()
 	_style_button(_jump_button, "J", 96)
@@ -382,6 +416,15 @@ func _process(delta: float) -> void:
 	if running:
 		time += delta
 		_time_label.text = "TIME %05.1f" % time
+		# W4 VISUAL: course-progress = distance covered toward the goal.
+		if _progress != null:
+			var lvl: Variant = player.get("level")
+			if lvl != null:
+				var gp: Vector3 = lvl.get("goal_pos")
+				var sp: Vector3 = lvl.get("spawn_point")
+				var total := sp.distance_to(gp)
+				if total > 0.001:
+					_progress.value = clampf(1.0 - player.position.distance_to(gp) / total, 0.0, 1.0)
 	_tick += 1
 	if DisplayServer.get_name() == "headless" and _tick % 600 == 0:
 		print("HUDREPORT level=", Game.level_index, " time=", snappedf(time, 0.1), " falls=", falls, " coins=", coins, " relics=", Game.relic_count(), " pos=", player.position)
