@@ -1074,9 +1074,10 @@ func _gas(d: float) -> void:
 	var fx := _make_fx(10, center + Vector3(0, 0.3, 0),
 			Color(0.5, 0.9, 0.4, 0.8), 1.4, 0.7, 1.3, true, 0.25,
 			Vector3(1.5, 0.1, 1.5), 18.0)
-	fx.emitting = false
-	g["fx"] = fx
-	add_child(fx)
+	if fx != null:
+		fx.emitting = false
+		g["fx"] = fx
+		add_child(fx)
 	_cursor += dir * d
 
 
@@ -1151,10 +1152,12 @@ func _sand(w: float, l: float) -> void:
 			add_child(post)
 	# W5A: drifting sand grains over the pad (12 particles, always on --
 	# the pad is always dangerous; visual only).
-	add_child(_make_fx(12, body.position + Vector3(0, THICK / 2.0 + 0.5, 0),
+	var sand_fx := _make_fx(12, body.position + Vector3(0, THICK / 2.0 + 0.5, 0),
 			Color(0.9, 0.76, 0.45, 0.85), 1.2, 0.1, 0.35, false, -0.6,
 			Vector3(maxf(size.x / 2.0 - 0.3, 0.2), 0.05, maxf(size.z / 2.0 - 0.3, 0.2)),
-			30.0))
+			30.0)
+	if sand_fx != null:
+		add_child(sand_fx)
 	add_child(body)
 	sands.append(body)
 	nav.append({"pos": center + Vector3(0, 0.6, 0), "kind": "sand", "ref": null})
@@ -1643,9 +1646,11 @@ func _build_treasure_decor(pad_top_center: Vector3) -> void:
 	treasure_mats.append(gem_mat)
 	treasure_lights.append(light)
 	# W5A: rising gold sparkle accents over the pile (12 particles).
-	add_child(_make_fx(12, pad_top_center + Vector3(0, 1.2, 0),
+	var sparkle_fx := _make_fx(12, pad_top_center + Vector3(0, 1.2, 0),
 			Color(1.0, 0.85, 0.4, 0.9), 1.8, 0.15, 0.45, true, 0.05,
-			Vector3(0.9, 0.25, 0.9), 35.0))
+			Vector3(0.9, 0.25, 0.9), 35.0)
+	if sparkle_fx != null:
+		add_child(sparkle_fx)
 
 
 ## Kenney Starter Kit decorations (CC0): grass tufts on pads, clouds above.
