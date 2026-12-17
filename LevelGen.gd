@@ -6,7 +6,7 @@ class_name LevelGen
 ## ArrayMesh (vertex colors).
 ## Tomb mechanics: climb ledges (auto-mantle), spike pits (Area3D kill),
 ## sliding blades, crumbling floors, lever/pressure-plate -> latched gates,
-## relics, treasure gate. W4A mechanics: swinging scythes, poison gas vents,
+## relics, treasure gate. W4A mechanics: swinging scythes, timed spike traps,
 ## sinking sand, rising flood water, key + locked gate, pillar elevators.
 ## Inherited obby codes (P/G/L/M/B/V/S/I/T) still parse.
 ## Checkpoints: proximity + grounded only (never skip forward).
@@ -20,7 +20,7 @@ const DIRS: Array[Vector3] = [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0,
 const InteriorShell = preload("res://InteriorShell.gd")
 
 ## W4 PERF: hard cap on concurrent ambient particles per chamber (dust +
-## torch embers + gas bubbles + sand + treasure sparkle). _make_fx clamps to
+## torch embers + sand + treasure sparkle). _make_fx clamps to
 ## the remaining allowance so the per-chamber total never exceeds this; the
 ## W4 test asserts spawned total <= budget.
 const PARTICLE_BUDGET := 96
@@ -183,7 +183,7 @@ const THEMES := [
 ##        S=spinner(w) I=ice(w,l) T=turn(+1 right / -1 left)
 ## Tomb:  C=climb ledge(h) K=spikes(d) X=sliding blade(w) F=crumble(n)
 ##        W=lever(door_id) A=pressure plate(door_id) D=door(id,w) R=relic(id)
-## W4A:   Y=scythe(w) E=gas vent(d) N=sand(w,l) U=flood(d) J=key
+## W4A:   Y=scythe(w) E=spike trap(d) N=sand(w,l) U=flood(d) J=key
 ##        O=locked door(id,w) Q=pillar elevator(d)
 ## Start pad (6x6) and goal pad (6x6) are added automatically.
 ## Wings: 0 THE TOMB (0-5), 1 THE CRYPT (6-11), 2 THE OASIS (12-17),
@@ -209,10 +209,10 @@ const LEVELS := [
 	{"name": "SUNKEN COURT", "world": 0, "theme": 0, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["N", 4, 6], ["Y", 5], ["P", 4, 6],
 		["K", 3.0], ["P", 4, 8]]},
-	# --- Wing 1: THE CRYPT (scythes + gas) ---
+	# --- Wing 1: THE CRYPT (scythes + spike traps) ---
 	{"name": "OSSUARY", "world": 1, "theme": 4, "par": 50.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["Y", 5], ["P", 4, 6], ["Y", 5], ["P", 4, 8]]},
-	{"name": "GAS HOLLOW", "world": 1, "theme": 15, "par": 55.0, "steps": [
+	{"name": "SPIKE HOLLOW", "world": 1, "theme": 15, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["E", 4], ["P", 4, 6], ["E", 4], ["P", 4, 8]]},
 	{"name": "BONE GALLERY", "world": 1, "theme": 4, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["Y", 5], ["E", 4], ["P", 4, 6],
@@ -285,7 +285,7 @@ var blades: Array = []       # sliding kill blades {body, center, axis, amp, per
 var crumbles: Array = []     # {body, col, mat, state, t}
 var doors: Dictionary = {}   # id -> {body, col, mat, open}
 var scythes: Array = []      # W4A swinging scythes {pivot, axis, amp, period, phase}
-var gases: Array = []        # W4A poison gas vents {area, col, mat, period, active, phase, is_on}
+var gases: Array = []        # W4A timed spike traps {area, col, rig, base_y, rig_y, period, active, phase, is_on}
 var floods: Array = []       # W4A rising flood water {area, mesh, period, phase, pad_top, cx, cz}
 var pillars: Array = []      # W4A pillar elevators {body, center_y, amp, period, phase}
 var sands: Array = []        # W4A sinking sand bodies (group "sand")
@@ -1017,8 +1017,11 @@ func scythe_safe(s: Dictionary) -> bool:
 	return absf(off) > 0.62 and sin(phi) * cos(phi) >= 0.0
 
 
-## W4A poison gas vent: a timed kill zone over the path pad (gas on 1.6s /
-## off 3.0s). The bot waits before the pad until the gas is off with margin.
+## W4A timed trap over the path pad (armed 1.6s / safe 3.0s). W6: the old
+## translucent green "gas" box read as an abstract jelly block, so the visual
+## is now a rising spike trap - metal cones retract flush with the pad while
+## safe and rise when the trap arms. Timing, collision and bot logic
+## (gas_safe) are unchanged; the bot still waits before the pad until safe.
 func _gas(d: float) -> void:
 	var dir := DIRS[_dir]
 	var right := DIRS[(_dir + 1) % 4]
@@ -1040,22 +1043,8 @@ func _gas(d: float) -> void:
 	area.add_child(col)
 	area.body_entered.connect(_on_lava_entered)
 	add_child(area)
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sh.size
-	mi.mesh = bm
-	mi.position = area.position
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 0.85, 0.35, 0.0)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.emission_enabled = true
-	mat.emission = Color(0.3, 0.7, 0.2)
-	mat.roughness = 0.9
-	mi.material_override = mat
-	add_child(mi)
 	g["area"] = area
 	g["col"] = col
-	g["mat"] = mat
 	# Vent grates at both ends (visual telegraph).
 	for e in [-1.0, 1.0]:
 		var grate := MeshInstance3D.new()
@@ -1069,15 +1058,33 @@ func _gas(d: float) -> void:
 		gmat.roughness = 0.5
 		grate.material_override = gmat
 		add_child(grate)
-	# W5A: green bubble accents over the vent, emitting ONLY while the gas is
-	# active (toggled in _physics_process) so the telegraph stays honest.
-	var fx := _make_fx(10, center + Vector3(0, 0.3, 0),
-			Color(0.5, 0.9, 0.4, 0.8), 1.4, 0.7, 1.3, true, 0.25,
-			Vector3(1.5, 0.1, 1.5), 18.0)
-	if fx != null:
-		fx.emitting = false
-		g["fx"] = fx
-		add_child(fx)
+	# W6: rising spike trap. Cones share the spike-pit metal look; the rig
+	# starts retracted (hidden inside the pad) and rises when the trap arms.
+	var rig := Node3D.new()
+	rig.name = "TrapSpikes_%d" % gases.size()
+	rig.position = center
+	var spike_h := 1.0
+	var n := maxi(1, int(d / 0.8))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh_cone()
+	mm.instance_count = n * 3
+	var i := 0
+	for a in range(n):
+		for j in range(3):
+			var pos := dir * (0.4 + 0.8 * a) + right * ((float(j) - 1.0) * 1.2) + Vector3(0, spike_h / 2.0, 0)
+			mm.set_instance_transform(i, _scale_basis(pos, Vector3(0.5, spike_h, 0.5)))
+			i += 1
+	var smi := MultiMeshInstance3D.new()
+	smi.multimesh = mm
+	smi.material_override = smat(Color(0.7, 0.72, 0.75), 0.4, false, 1.0, 0.5)
+	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rig.add_child(smi)
+	add_child(rig)
+	g["rig"] = rig
+	g["base_y"] = center.y
+	g["rig_y"] = -1.05
+	rig.position.y = center.y - 1.05
 	_cursor += dir * d
 
 
@@ -2427,10 +2434,15 @@ func _physics_process(delta: float) -> void:
 		if on != g["is_on"]:
 			g["is_on"] = on
 			g["col"].set_deferred("disabled", not on)
-			g["mat"].albedo_color.a = 0.42 if on else 0.0
-			# W5A: bubble accents follow the gas state (telegraph stays honest).
-			if g.has("fx"):
-				(g["fx"] as GPUParticles3D).emitting = on
+		# W6: spike rig rises when the trap arms, retracts when safe.
+		# Visual only - collision + bot timing (gas_safe) are unchanged.
+		var rig: Node3D = g["rig"]
+		var target_y := 0.0 if on else -1.05
+		var cur_y: float = float(g["rig_y"])
+		if not is_equal_approx(cur_y, target_y):
+			cur_y = move_toward(cur_y, target_y, delta * 9.0)
+			g["rig_y"] = cur_y
+			rig.position.y = float(g["base_y"]) + cur_y
 	for f in floods:
 		var wt := flood_water_top(f)
 		var pos := Vector3(float(f["cx"]), wt - 1.2, float(f["cz"]))
