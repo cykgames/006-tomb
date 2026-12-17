@@ -1033,12 +1033,17 @@ func _gas(d: float) -> void:
 	var area := Area3D.new()
 	area.name = "Gas_%d" % gases.size()
 	area.add_to_group("lava")
-	area.position = center + Vector3(0, 1.3, 0)
+	# W6-fix: kill zone must match the spike visuals exactly. The old box
+	# (2.6 tall, 4.6 wide, floating at +1.3) was a leftover from the gas
+	# cloud era - players died in mid-air 1.6 m above the visible spike tips
+	# and at pad edges with no spikes. Now: 1.0 tall (spike height) sitting
+	# on the pad surface, 3.8 wide (covers the 5 spike rows, pad is 4.0).
+	area.position = center + Vector3(0, 0.5, 0)
 	var col := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
 	sh.size = Vector3(
-		absf(right.x) * 4.6 + absf(dir.x) * (d - 0.4), 2.6,
-		absf(right.z) * 4.6 + absf(dir.z) * (d - 0.4))
+		absf(right.x) * 3.8 + absf(dir.x) * (d - 0.4), 1.0,
+		absf(right.z) * 3.8 + absf(dir.z) * (d - 0.4))
 	col.shape = sh
 	area.add_child(col)
 	area.body_entered.connect(_on_lava_entered)
@@ -1068,11 +1073,13 @@ func _gas(d: float) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh_cone()
-	mm.instance_count = n * 3
+	mm.instance_count = n * 5
 	var i := 0
 	for a in range(n):
-		for j in range(3):
-			var pos := dir * (0.4 + 0.8 * a) + right * ((float(j) - 1.0) * 1.2) + Vector3(0, spike_h / 2.0, 0)
+		for j in range(5):
+			# W6-fix: 5 rows (-1.6..1.6) so the spike field covers the whole
+			# kill zone (3.8 wide); the old 3 rows only covered +-1.45.
+			var pos := dir * (0.4 + 0.8 * a) + right * ((float(j) - 2.0) * 0.8) + Vector3(0, spike_h / 2.0, 0)
 			mm.set_instance_transform(i, _scale_basis(pos, Vector3(0.5, spike_h, 0.5)))
 			i += 1
 	var smi := MultiMeshInstance3D.new()
