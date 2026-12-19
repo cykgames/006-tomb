@@ -443,3 +443,11 @@ GPUParticles3D / material tweaks; nav, collision, timing, save untouched.
 - 整合測試：`tools/w5_count.tscn`（section=count/lights/music/det）；driver 在 artifacts `tools/w5_integration.py`。
 - 票檔：`D:\cykagent-artifacts\games_expand_20261213\logs\W5_critique_*.md` / `W5_review_*.md` / `W5R2_review_*.md`。
 - 🔴 未 push。
+
+## Audio replacement pass (2026-12-19, games_audio)
+
+Procedural synth replaced with real CC0/OGA assets (commit `a24d7ca`, not pushed):
+- **BGM**: 15 tracks (OGG) — per-depth themes (tomb/crypt/oasis/sky vault/abyss etc.) audibly distinct.
+- **SFX**: 7 CC0 one-shots.
+- **Credits**: CREDITS.md per-track URL + license + download date.
+- **APK**: 41.75 -> 43.25 MB (+1.50 MB, within +3 MB budget).
