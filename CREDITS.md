@@ -37,5 +37,41 @@ were authored for this title. Code is MIT licensed (see LICENSE).
 
 ## Audio
 
-All sound effects and background music are procedurally generated
-(`tools/gen_audio.py`); no third-party audio samples.
+All audio assets are CC0 or dual-licensed OGA-BY 3.0 + CC0. Downloaded
+2026-12-19. BGM tracks are 30 s mono OGG (~32 kbps), loop baked into the
+`.ogg.import` files. The previous procedural audio (`tools/gen_audio.py`)
+was retired.
+
+### Background music (audio/bgm/)
+
+| Track (file) | Source | License | Downloaded |
+|---|---|---|---|
+| menu_theme.ogg | https://opengameart.org/content/chill-main-menu-music | CC0 | 2026-12-19 |
+| tomb_theme.ogg | https://opengameart.org/content/egyptian-meditation-music | CC0 | 2026-12-19 |
+| crypt_theme.ogg | https://opengameart.org/content/creepy-forest-f | CC0 | 2026-12-19 |
+| oasis_theme.ogg | https://opengameart.org/content/feel-good-island | CC0 | 2026-12-19 |
+| sky_theme.ogg | https://opengameart.org/content/space-music | CC0 | 2026-12-19 |
+| abyss_theme.ogg | https://opengameart.org/content/osare-unrest-theme | CC0 | 2026-12-19 |
+| treasure_finale.ogg | https://opengameart.org/content/determination | CC0 | 2026-12-19 |
+| skycity_theme.ogg | https://opengameart.org/content/orchestra-loop | CC0 | 2026-12-19 |
+| snow_theme.ogg | https://opengameart.org/content/cold-silence | CC0 | 2026-12-19 |
+| desert_theme.ogg | https://opengameart.org/content/action-theme-song | CC0 | 2026-12-19 |
+| space_theme.ogg | https://opengameart.org/content/last-stand-in-space | CC0 | 2026-12-19 |
+| cyber_theme.ogg | https://opengameart.org/content/life-corrupted-binary | OGA-BY 3.0 + CC0 | 2026-12-19 |
+| alpine_theme.ogg | https://opengameart.org/content/adventure-time | CC0 | 2026-12-19 |
+| jungle_theme.ogg | https://opengameart.org/content/global-resonance | CC0 | 2026-12-19 |
+| grandhall_theme.ogg | https://opengameart.org/content/town-in-ruins-loop | CC0 | 2026-12-19 |
+
+### Sound effects (audio/sfx/)
+
+| Key (file) | Source | License | Downloaded |
+|---|---|---|---|
+| jump.ogg | Kenney Digital Audio (phaseJump3) — https://kenney.nl/assets/digital-audio | CC0 | 2026-12-19 |
+| land.ogg | Kenney Impact Sounds (impactSoft_heavy) — https://kenney.nl/assets/impact-sounds | CC0 | 2026-12-19 |
+| coin.ogg | Kenney Interface Sounds (pluck_001) — https://kenney.nl/assets/interface-sounds | CC0 | 2026-12-19 |
+| fall.ogg | Kenney Digital Audio (lowDown) — https://kenney.nl/assets/digital-audio | CC0 | 2026-12-19 |
+| finish.ogg | Kenney Digital Audio (threeTone1) — https://kenney.nl/assets/digital-audio | CC0 | 2026-12-19 |
+| bounce.ogg | Kenney Digital Audio (pepSound2) — https://kenney.nl/assets/digital-audio | CC0 | 2026-12-19 |
+| checkpoint.ogg | Kenney Interface Sounds (confirmation_001) — https://kenney.nl/assets/interface-sounds | CC0 | 2026-12-19 |
+
+Licenses verified against the live OpenGameArt pages on 2026-12-19.

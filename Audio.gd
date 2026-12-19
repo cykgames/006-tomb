@@ -1,8 +1,8 @@
 extends Node
-## SFX pool + procedural BGM hookup. SFX streams are procedural
-## (res://audio/*.wav). W4C: the old looping bgm.wav is gone; music is
-## synthesised by the Music autoload (autoload/music.gd), which polls the
-## scene + Game.level_index and crossfades menu/wing/treasure tracks.
+## SFX pool + BGM hookup. SFX streams are CC0 assets (Kenney, see CREDITS.md)
+## in res://audio/sfx/. W4C: the old looping bgm.wav is gone; music is
+## streamed by the Music autoload (autoload/music.gd), which polls the
+## scene + Game.level_index and crossfades menu/wing/theme/treasure tracks.
 ## start_bgm()/stop_bgm() keep their old signatures for Main.gd
 ## compatibility: start_bgm nudges the Music poller, stop_bgm is a no-op
 ## (the poller owns track selection now).
@@ -17,7 +17,7 @@ func _ready() -> void:
 	_enabled = DisplayServer.get_name() != "headless"
 	for key in ["jump", "land", "coin", "fall", "finish", "bounce", "checkpoint"]:
 		var p := AudioStreamPlayer.new()
-		p.stream = load("res://audio/%s.wav" % key)
+		p.stream = load("res://audio/sfx/%s.ogg" % key)
 		p.volume_db = -15.0  # user 2026-11-20: too loud; -10dB ~= half loudness
 		add_child(p)
 		_players[key] = p
