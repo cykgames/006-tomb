@@ -2,6 +2,15 @@ extends Control
 ## Level select: 30 tomb chambers in 5 wings, stars, sequential unlock,
 ## total stars. All UI built in code. Tap an unlocked chamber -> Main.tscn.
 
+signal level_chosen(idx: int)
+
+const TAP_SLOP := 60.0  # px: travel beyond this = swipe (scroll), not tap
+
+var _level_buttons: Array = []   # [{b: Button, idx: int}] in build order
+var _tap_index := -1             # first touch index being tracked (-1 = none)
+var _tap_start := Vector2.ZERO
+var _tap_moved := false
+
 const WORLD_NAMES := ["THE TOMB", "THE CRYPT", "THE OASIS", "THE SKY VAULT", "THE ABYSS"]
 const WORLD_COLORS := [
 	Color(0.85, 0.68, 0.38),   # THE TOMB - sand gold
@@ -130,7 +139,13 @@ func _build_ui() -> void:
 			b.add_theme_stylebox_override("disabled", sb)
 			b.add_theme_color_override("font_color", Color(1, 1, 1) if unlocked else Color(0.45, 0.47, 0.52))
 			b.add_theme_color_override("font_disabled_color", Color(0.45, 0.47, 0.52))
-			b.pressed.connect(_on_level_pressed.bind(idx))
+			# Tap vs swipe (user 2026-12-20: "swipe turns into level select"):
+			# buttons must NOT consume touches, otherwise a swipe that starts
+			# on a button neither scrolls the menu nor avoids firing on
+			# release. IGNORE lets the ScrollContainer own the gesture; taps
+			# are detected in _input() below.
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_level_buttons.append({"b": b, "idx": idx})
 			grid.add_child(b)
 
 	# Author / attribution footer on the title screen. The headless regression
@@ -143,4 +158,42 @@ func _build_ui() -> void:
 
 func _on_level_pressed(idx: int) -> void:
 	Game.level_index = idx
+	level_chosen.emit(idx)
+	if Game.headless:
+		return
 	get_tree().change_scene_to_file("res://Main.tscn")
+
+
+## Tap vs swipe routing. The menu is a ScrollContainer full of big buttons;
+## a finger swipe that starts on a button used to fire it (Button presses on
+## release regardless of travel). Buttons are now MOUSE_FILTER_IGNORE so
+## swipes scroll, and taps are detected here: press -> release with less
+## than TAP_SLOP px of travel = tap -> hit-test the chamber buttons.
+func _input(event: InputEvent) -> void:
+	var t := event as InputEventScreenTouch
+	if t != null:
+		if t.pressed:
+			if _tap_index == -1:
+				_tap_index = t.index
+				_tap_start = t.position
+				_tap_moved = false
+		elif t.index == _tap_index:
+			_tap_index = -1
+			if not _tap_moved:
+				var idx := _tap_at(t.position)
+				if idx >= 0:
+					_on_level_pressed(idx)
+		return
+	var d := event as InputEventScreenDrag
+	if d != null and d.index == _tap_index:
+		if _tap_start.distance_to(d.position) > TAP_SLOP:
+			_tap_moved = true
+
+
+## Index of the unlocked chamber button under `pos`, or -1.
+func _tap_at(pos: Vector2) -> int:
+	for entry in _level_buttons:
+		var b: Button = entry["b"]
+		if not b.disabled and b.get_global_rect().has_point(pos):
+			return int(entry["idx"])
+	return -1

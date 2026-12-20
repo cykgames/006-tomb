@@ -186,12 +186,14 @@ func _build_ui() -> void:
 	pfs.set_corner_radius_all(20)
 	pause_face.add_theme_stylebox_override("panel", pfs)
 	pause_face.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	pause_face.offset_left = -94.0
+	# Bigger chip (user 2026-12-20 "can't exit a level"): 76x56 was easy to
+	# miss; now 122x86 with a larger glyph. Hit area stays 166x166.
+	pause_face.offset_left = -140.0
 	pause_face.offset_top = 6.0
 	pause_face.offset_right = -18.0
-	pause_face.offset_bottom = 62.0
+	pause_face.offset_bottom = 92.0
 	_pause_button.add_child(pause_face)
-	var pause_glyph := _mk_label("II", 30)
+	var pause_glyph := _mk_label("II", 44)
 	pause_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pause_glyph.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pause_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -339,6 +341,9 @@ func _build_ui() -> void:
 	_pause_panel = ColorRect.new()
 	_pause_panel.color = Color(0, 0, 0, 0.6)
 	_pause_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Explicit ALWAYS: the pause menu must stay interactive while the tree
+	# is paused (user 2026-12-20 "can't exit a level"). Children inherit.
+	_pause_panel.process_mode = Node.PROCESS_MODE_ALWAYS
 	_pause_panel.visible = false
 	add_child(_pause_panel)
 	var pv := VBoxContainer.new()
@@ -411,6 +416,13 @@ func toast(text: String) -> void:
 
 func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("pause"):
+		toggle_pause()
+	# Android back button / Escape (ui_cancel): same as the pause chip.
+	# User 2026-12-20 "can't exit a level": back used to do nothing.
+	# Guard: Escape fires BOTH "pause" and "ui_cancel" on the same frame --
+	# only let ui_cancel through when "pause" did not (else double-toggle).
+	elif Input.is_action_just_pressed("ui_cancel") \
+			and not Input.is_action_just_pressed("pause"):
 		toggle_pause()
 	player.input_dir = _joy.output
 	if running:

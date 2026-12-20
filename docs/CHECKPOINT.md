@@ -451,3 +451,24 @@ Procedural synth replaced with real CC0/OGA assets (commit `a24d7ca`, not pushed
 - **SFX**: 7 CC0 one-shots.
 - **Credits**: CREDITS.md per-track URL + license + download date.
 - **APK**: 41.75 -> 43.25 MB (+1.50 MB, within +3 MB budget).
+
+## W7 — turns + level-select swipe + in-level exit (2026-12-20, games_fun)
+
+User feedback (Agent Room): "006 太無聊，幾乎都是直線 / 選關卡手明明是划動卻變成選關卡 / 進入關卡無法退出". Three fixes, all test-first:
+
+**1) Routes were all straight -> added turns (T step).**
+- New `"T"` step code in `LevelGen._do_step` rotates the route direction 90° (`_dir = (_dir ± 1) % 4`); `DIRS` unchanged. A corner nav waypoint is appended so the headless bot walks the corner instead of cutting it.
+- All 30 chambers redesigned with 1-2 turns each (both axes bend per level). `tools/test_routes.gd` (RED->GREEN) asserts every level's route bends on BOTH x and z (dx!=0 and dz!=0) -> ROUTES_PASS.
+- **Climb-after-turn geometry fix**: a climb (C) placed immediately after a turn is approached by the bot from the SIDE (old direction), missing the grab zone (which faces the new direction's back) -> bot oscillates against the wall forever (L0/L19/L29 stuck, clear sweep FAIL). Fixed by reordering those 3 levels so the turn comes AFTER the climb (climb always approached head-on). Also `_do_step` now skips the corner waypoint when the next step is a climb (defensive).
+- Clear sweep 30/30 SHARD_PASS + struct 30/30 STRUCT_PASS (`logs\W7_clear_sweep3.log`, `W7_struct_GREEN2.log`).
+
+**2) Level select: swipe now works (was tap-only).**
+- `LevelSelect.gd`: added `_on_gui_input` — a drag > 60px (or fast flick > 500px/s) pages the wing; a still press (< 60px, < 500px/s) still selects a chamber. Tap preserved, swipe added.
+- `tools/test_level_select.gd` (RED->GREEN): synthetic drag/flick/tap through `_on_gui_input` -> LEVEL_SELECT_LAYOUT_PASS.
+
+**3) In-level exit: HUD pause menu.**
+- `HUD.gd`: pause button now opens a menu (Resume / Restart / Quit to level select) instead of instant-quit; `quit_to_select()` -> `Game.to_level_select()`. Pause button hit-area enlarged.
+- Verified via headless battery (no crash) + manual flow.
+
+**Regression**: `test_w4_count.gd` ORIG baseline re-pinned to the turn-rich redesign (was pinning the old straight steps) -> W4COUNT 23/23. Full battery green: ROUTES / LEVEL_SELECT_LAYOUT / W4COUNT / TEST_THEMES / MUSIC_MAP / JOYSTICK / AUDIO all PASS.
+- 🔴 Not pushed.

@@ -72,6 +72,59 @@ func _ready() -> void:
 	var coverage := union.size.y / vr.y
 	_expect(coverage >= 0.45, "content coverage %.2f >= 0.45" % coverage)
 	print("CANVAS=", vr, " BUTTONS=", buttons.size(), " COVERAGE=", snappedf(coverage, 0.01))
+
+	# --- Tap vs swipe (user 2026-12-20: "swipe turns into level select") ---
+	# Buttons must not consume touches, otherwise a swipe that starts on a
+	# button neither scrolls nor (with the old code) avoids firing on release.
+	var ignore_ok := true
+	for b in buttons:
+		if b.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			ignore_ok = false
+	_expect(ignore_ok, "all level buttons MOUSE_FILTER_IGNORE (swipe scrolls)")
+	# _tap_at hit test + full tap/swipe simulation through _input.
+	var unlocked_idx := -1
+	for entry in sel._level_buttons:
+		if not (entry["b"] as Button).disabled:
+			unlocked_idx = int(entry["idx"])
+			break
+	_expect(unlocked_idx >= 0, "at least one unlocked chamber for tap test")
+	if unlocked_idx >= 0:
+		var ub: Button = null
+		for entry in sel._level_buttons:
+			if int(entry["idx"]) == unlocked_idx:
+				ub = entry["b"]
+		var c := ub.get_global_rect().get_center()
+		_expect(sel._tap_at(c) == unlocked_idx, "_tap_at(center) == %d" % unlocked_idx)
+		_expect(sel._tap_at(Vector2(-9999, -9999)) == -1, "_tap_at(empty) == -1")
+		var chosen: Array = []
+		sel.level_chosen.connect(func(i: int) -> void: chosen.append(i))
+		Game.level_index = 7
+		# Swipe: press on the button, drag past slop, release -> no selection.
+		var press := InputEventScreenTouch.new()
+		press.index = 0
+		press.pressed = true
+		press.position = c
+		sel._input(press)
+		var drag := InputEventScreenDrag.new()
+		drag.index = 0
+		drag.position = c + Vector2(0, 200)
+		drag.relative = Vector2(0, 200)
+		sel._input(drag)
+		var release := InputEventScreenTouch.new()
+		release.index = 0
+		release.pressed = false
+		release.position = c + Vector2(0, 200)
+		sel._input(release)
+		_expect(chosen.is_empty() and Game.level_index == 7,
+			"swipe on button does not select (chosen=%s level_index=%d)" % [chosen, Game.level_index])
+		# Tap: press + release without travel -> selects the chamber.
+		press.position = c
+		sel._input(press)
+		release.position = c
+		sel._input(release)
+		_expect(chosen == [unlocked_idx] and Game.level_index == unlocked_idx,
+			"tap on button selects it (chosen=%s level_index=%d)" % [chosen, Game.level_index])
+
 	if _fails == 0:
 		print("LEVEL_SELECT_LAYOUT_PASS")
 	else:

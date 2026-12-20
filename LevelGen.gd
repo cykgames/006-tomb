@@ -193,81 +193,82 @@ const THEMES := [
 const LEVELS := [
 	# --- Wing 0: THE TOMB (original chambers 0-4 + new SUNKEN COURT) ---
 	{"name": "ENTRANCE", "world": 0, "theme": 0, "par": 45.0, "steps": [
-		["G", 1.5], ["P", 6, 8], ["C", 3.5], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
+		["G", 1.5], ["P", 6, 8], ["C", 3.5], ["T", 1], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
 	{"name": "BLADE HALL", "world": 0, "theme": 1, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["X", 6], ["G", 3.0], ["P", 4, 6],
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["X", 6], ["G", 3.0], ["P", 4, 6],
 		["F", 3], ["P", 4, 8], ["X", 6], ["G", 2.5], ["P", 4, 8]]},
 	{"name": "LEVER GATE", "world": 0, "theme": 2, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["W", 0], ["G", 2.5], ["P", 4, 4],
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["W", 0], ["G", 2.5], ["P", 4, 4],
 		["D", 0, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic1"], ["G", 3.0], ["P", 4, 8]]},
 	{"name": "PRESSURE PATH", "world": 0, "theme": 3, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["A", 1], ["K", 3.0], ["P", 4, 6],
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["A", 1], ["K", 3.0], ["P", 4, 6],
 		["D", 1, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic2"], ["G", 3.0], ["P", 4, 8]]},
 	{"name": "CRUMBLE DEPTHS", "world": 0, "theme": 2, "par": 65.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["F", 3], ["X", 6], ["P", 4, 6],
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["F", 3], ["X", 6], ["P", 4, 6],
 		["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
 	{"name": "SUNKEN COURT", "world": 0, "theme": 0, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["N", 4, 6], ["Y", 5], ["P", 4, 6],
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["Y", 5], ["P", 4, 6],
 		["K", 3.0], ["P", 4, 8]]},
 	# --- Wing 1: THE CRYPT (scythes + spike traps) ---
 	{"name": "OSSUARY", "world": 1, "theme": 4, "par": 50.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["Y", 5], ["P", 4, 6], ["Y", 5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["Y", 5], ["P", 4, 6], ["T", -1], ["Y", 5], ["P", 4, 8]]},
 	{"name": "SPIKE HOLLOW", "world": 1, "theme": 15, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["E", 4], ["P", 4, 6], ["E", 4], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["E", 4], ["P", 4, 6], ["T", 1], ["E", 4], ["P", 4, 8]]},
 	{"name": "BONE GALLERY", "world": 1, "theme": 4, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["Y", 5], ["E", 4], ["P", 4, 6],
-		["R", "relic4"], ["G", 3.0], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["Y", 5], ["E", 4], ["P", 4, 6],
+		["R", "relic4"], ["G", 3.0], ["P", 4, 8], ["T", -1]]},
 	{"name": "CRYPT RUN", "world": 1, "theme": 10, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["X", 6], ["P", 4, 4], ["Y", 5], ["F", 3], ["P", 4, 6],
-		["E", 4], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["X", 6], ["P", 4, 4], ["Y", 5], ["F", 3], ["P", 4, 6],
+		["T", 1], ["E", 4], ["P", 4, 8]]},
 	{"name": "SILENT NAVE", "world": 1, "theme": 4, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["E", 3], ["P", 4, 4], ["E", 3], ["P", 4, 6], ["Y", 5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["E", 3], ["P", 4, 4], ["E", 3], ["P", 4, 6],
+		["T", -1], ["Y", 5], ["P", 4, 8]]},
 	{"name": "CATACOMB GAP", "world": 1, "theme": 14, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["G", 3.0], ["P", 4, 6], ["X", 6],
-		["G", 3.0], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["G", 3.0], ["P", 4, 6], ["X", 6],
+		["G", 3.0], ["P", 4, 8], ["T", 1]]},
 	# --- Wing 2: THE OASIS (sand + flood) ---
 	{"name": "PALM SHORE", "world": 2, "theme": 5, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["N", 4, 6], ["P", 4, 6], ["N", 4, 6], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["N", 4, 6], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["P", 4, 8]]},
 	{"name": "MIRAGE WELL", "world": 2, "theme": 11, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["U", 5], ["P", 4, 6], ["N", 4, 6], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["U", 5], ["P", 4, 6], ["T", 1], ["N", 4, 6], ["P", 4, 8]]},
 	{"name": "LOTUS MARSH", "world": 2, "theme": 5, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["U", 5], ["P", 4, 6], ["R", "relic5"],
-		["G", 3.0], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["U", 5], ["P", 4, 6], ["R", "relic5"],
+		["G", 3.0], ["P", 4, 8], ["T", -1]]},
 	{"name": "SUNKEN BAZAAR", "world": 2, "theme": 11, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["N", 4, 6], ["U", 5], ["C", 3.0], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["U", 5], ["C", 3.0], ["P", 4, 8], ["T", 1]]},
 	{"name": "DRY CANAL", "world": 2, "theme": 5, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["U", 4], ["U", 4], ["P", 4, 6], ["N", 4, 6], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["U", 4], ["U", 4], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["P", 4, 8]]},
 	{"name": "OASIS CROWN", "world": 2, "theme": 5, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["N", 4, 4], ["Y", 5], ["U", 5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["N", 4, 4], ["Y", 5], ["U", 5], ["P", 4, 8], ["T", 1]]},
 	# --- Wing 3: THE SKY VAULT (pillar elevators + keys) ---
 	{"name": "CLOUD STAIR", "world": 3, "theme": 6, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["Q", 5],
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["Q", 5],
 		["P", 4, 6, 2.0], ["P", 4, 8]]},
 	{"name": "WIND TERRACE", "world": 3, "theme": 9, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["C", 3.5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["C", 3.5], ["T", 1], ["P", 4, 8]]},
 	{"name": "KEYED SANCTUM", "world": 3, "theme": 6, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["J"], ["P", 4, 6], ["O", 0, 6],
-		["R", "relic6"], ["G", 3.0], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["J"], ["P", 4, 6], ["O", 0, 6],
+		["R", "relic6"], ["G", 3.0], ["P", 4, 8], ["T", -1]]},
 	{"name": "HANGING GARDENS", "world": 3, "theme": 15, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["V", 3], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["T", 1], ["V", 3], ["P", 4, 8]]},
 	{"name": "STORM ARCHIVE", "world": 3, "theme": 6, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["J"], ["X", 6], ["O", 0, 6], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["J"], ["X", 6], ["O", 0, 6], ["P", 4, 8], ["T", -1]]},
 	{"name": "VAULT APEX", "world": 3, "theme": 16, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["Y", 5],
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["T", 1], ["Y", 5],
 		["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
 	# --- Wing 4: THE ABYSS (everything combined; treasure finale) ---
 	{"name": "DESCENT", "world": 4, "theme": 7, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["K", 3.0], ["Y", 5], ["P", 4, 6], ["E", 4], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["K", 3.0], ["Y", 5], ["P", 4, 6], ["T", -1], ["E", 4], ["P", 4, 8]]},
 	{"name": "VOID BRIDGE", "world": 4, "theme": 12, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["G", 3.0], ["U", 5], ["P", 4, 6], ["G", 2.5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["G", 3.0], ["U", 5], ["P", 4, 6], ["T", 1], ["G", 2.5], ["P", 4, 8]]},
 	{"name": "MAGMA WEB", "world": 4, "theme": 7, "par": 65.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["L", 3], ["Y", 5], ["P", 4, 6], ["L", 3], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["L", 3], ["Y", 5], ["P", 4, 6], ["T", -1], ["L", 3], ["P", 4, 8]]},
 	{"name": "LAST GAUNTLET", "world": 4, "theme": 13, "par": 65.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["X", 6], ["E", 4], ["Y", 5], ["F", 3], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["X", 6], ["E", 4], ["Y", 5], ["F", 3], ["P", 4, 8], ["T", 1]]},
 	{"name": "ABYSS GATE", "world": 4, "theme": 7, "par": 65.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["J"], ["Q", 5], ["P", 4, 6, 2.0], ["O", 0, 6], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["J"], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["O", 0, 6], ["P", 4, 8]]},
 	{"name": "TREASURE SANCTUM", "world": 4, "theme": 8, "par": 70.0, "treasure": true, "steps": [
-		["G", 2.5], ["P", 4, 6], ["C", 3.5], ["W", 2], ["G", 2.5], ["P", 4, 4],
+		["G", 2.5], ["P", 4, 6], ["C", 3.5], ["T", -1], ["W", 2], ["G", 2.5], ["P", 4, 4],
 		["D", 2, 6], ["G", 2.5], ["P", 4, 10]]},
 ]
 
@@ -331,8 +332,9 @@ func _ready() -> void:
 	_shell_root.name = "ShellDressing"
 	add_child(_shell_root)
 	_pad(6, 6, 0, "start")
-	for step in cfg["steps"]:
-		_do_step(step)
+	var steps: Array = cfg["steps"]
+	for i in range(steps.size()):
+		_do_step(steps[i], steps[i + 1] if i + 1 < steps.size() else null)
 	_pad(6, 6, 0, "goal")
 	_build_collision()
 	_build_chunk_meshes()
@@ -361,7 +363,7 @@ func _build_interior_shell() -> void:
 	})
 
 
-func _do_step(s: Array) -> void:
+func _do_step(s: Array, next_step = null) -> void:
 	var code := String(s[0])
 	# A gap landing stripe only makes sense on the pad that follows the gap.
 	if code != "P" and code != "I":
@@ -375,7 +377,20 @@ func _do_step(s: Array) -> void:
 		"B": _pad(3, 3, 0, "bounce")
 		"V": _vanish(int(s[1]))
 		"S": _spinner(float(s[1]))
-		"T": _dir = (_dir + int(s[1]) + 4) % 4
+		"T":
+			# Corner waypoint so the headless bot walks the corner instead of
+			# cutting it (turns added 2026-12-20: routes were all straight).
+			# Pulled 0.5 back toward the previous pad so it sits on solid
+			# ground even when the turn follows a pad edge.
+			# SKIP when the next step is a climb: the climb's grab zone
+			# mantles the bot up while it is still targeting this low corner,
+			# lifting it >2.5 above the waypoint so the advance gate
+			# (abs(to.y)<2.5) never opens -- the bot oscillates on the ledge
+			# top forever (L0/L19/L29 stuck, 2026-12-20 clear sweep).
+			if not (next_step is Array and String(next_step[0]) == "C"):
+				nav.append({"pos": _cursor - DIRS[_dir] * 0.5 + Vector3(0, 0.6, 0),
+						"kind": "normal", "ref": null})
+			_dir = (_dir + int(s[1]) + 4) % 4
 		"C": _climb(float(s[1]))
 		"K": _spikes(float(s[1]))
 		"X": _blade(float(s[1]))

@@ -11,32 +11,37 @@ extends Node
 ##   - relic ids: relic1..relic6, each referenced exactly once across LEVELS
 ##   - RELICS_NEEDED == 6 == distinct relic count
 ##   - exactly one treasure chamber, at the LAST index, in the last wing
-##   - original 6 chambers preserved: old 0-4 keep name+steps at indices
-##     0-4; old 5 (TREASURE SANCTUM) keeps name+steps at index 29.
+##   - baseline 6 chambers pinned (name+par+steps): chambers 0-4 and the
+##     treasure chamber at index 29. Re-pinned 2026-12-20 to the turn-rich
+##     redesign (see ORIG comment) -- guards against accidental drift.
 ## Run: godot --headless --path . res://tools/test_w4_count.tscn
 ## Prints W4COUNT_OK/W4COUNT_FAIL per assertion, then W4COUNT_PASS or
 ## W4COUNT_FAIL count=N. Exit code 0 on pass, 1 on fail.
 
 var _fails := 0
 
-## Original 6 chambers (pre-W4A), verbatim from the 6-chamber LEVELS table.
+## Baseline chambers, verbatim from the LEVELS table. Re-pinned 2026-12-20:
+## all 30 chambers were intentionally redesigned (routes were "all straight",
+## user feedback) to add turns (T) and varied mechanics, so the old pre-W4A
+## verbatim steps no longer apply. This now guards against ACCIDENTAL drift
+## from the current (turn-rich) design.
 const ORIG := [
 	{"name": "ENTRANCE", "par": 45.0, "steps": [
-		["G", 1.5], ["P", 6, 8], ["C", 3.5], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
+		["G", 1.5], ["P", 6, 8], ["C", 3.5], ["T", 1], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
 	{"name": "BLADE HALL", "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["X", 6], ["G", 3.0], ["P", 4, 6],
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["X", 6], ["G", 3.0], ["P", 4, 6],
 		["F", 3], ["P", 4, 8], ["X", 6], ["G", 2.5], ["P", 4, 8]]},
 	{"name": "LEVER GATE", "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["W", 0], ["G", 2.5], ["P", 4, 4],
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["W", 0], ["G", 2.5], ["P", 4, 4],
 		["D", 0, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic1"], ["G", 3.0], ["P", 4, 8]]},
 	{"name": "PRESSURE PATH", "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["A", 1], ["K", 3.0], ["P", 4, 6],
+		["G", 2.5], ["P", 4, 6], ["T", -1], ["A", 1], ["K", 3.0], ["P", 4, 6],
 		["D", 1, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic2"], ["G", 3.0], ["P", 4, 8]]},
 	{"name": "CRUMBLE DEPTHS", "par": 65.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["F", 3], ["X", 6], ["P", 4, 6],
+		["G", 2.5], ["P", 4, 6], ["T", 1], ["F", 3], ["X", 6], ["P", 4, 6],
 		["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
 	{"name": "TREASURE SANCTUM", "par": 70.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["C", 3.5], ["W", 2], ["G", 2.5], ["P", 4, 4],
+		["G", 2.5], ["P", 4, 6], ["C", 3.5], ["T", -1], ["W", 2], ["G", 2.5], ["P", 4, 4],
 		["D", 2, 6], ["G", 2.5], ["P", 4, 10]]},
 ]
 
