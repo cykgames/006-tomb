@@ -110,6 +110,12 @@ W8 multi-route:
   pad, −2 m + wing hazard). Headless bot picks a route with
   `Game.bot_route` (`-- route=0|1|2` on `tools/test_w4_runner.tscn`).
 
+W9 long courses (2026-12-23): every chamber is preceded by a shared
+serpentine prefix (`LevelGen._snake_steps`: 7 lanes 12 m apart, per-wing
+hazard palette, 24 m exit runway) -> every route is ~480-530 m (>= 6x the
+W8 length, guarded by `tools/test_scale.gd`, baseline table baked into that
+test). Effective par = chamber par + 300 s.
+
 Start (6×6) and goal (6×6) pads are added automatically. The Treasure Sanctum
 has `"treasure": true`; its goal checks `Game.relic_count() >= 3`.
 

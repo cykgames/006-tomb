@@ -196,6 +196,29 @@ const THEMES := [
 ## 3 THE SKY VAULT (18-23), 4 THE ABYSS (24-29). Relics 1-6 gate the
 ## treasure finale at index 29. Original chambers 0-4 keep their indices;
 ## the original TREASURE SANCTUM (old index 5) moved to 29 (save v2).
+## W9 long course (2026-12-23, user: "太快抵達終點了吧，規模大點，路徑至少要
+## 現在的 6 倍"). Every chamber is preceded by a shared serpentine prefix:
+## 7 lanes SNAKE_PITCH apart, staggered north ends (all north-bound lanes
+## finish on the same line, south ends step back lane by lane), then an exit
+## runway into the chamber's own steps. Every route (main + both W8 fork
+## branches) grows from 40-66 m to ~450-480 m (>= 6x, see tools/test_scale.gd).
+## Built while _route_id == -1, i.e. INSIDE the shared prefix: the W8 fork
+## geometry, goals, hazards and branch timing are completely untouched.
+const SNAKE_LANE_LENS: Array[float] = [44.0, 44.0, 48.0, 52.0]  # lane0 N, then S/N pairs
+const SNAKE_PITCH := 12.0
+const SNAKE_LATERAL_GAP := 3.0
+const SNAKE_RUNWAY := 24.0
+const SNAKE_PAR_EXTRA := 300.0
+## Per-wing hazard palette used to fill the snake lanes (same codes the wing's
+## own chambers already use, so nothing new can surprise the headless bot).
+const SNAKE_HAZ := [
+	[["K", 3.0], ["X", 6], ["F", 3]],
+	[["Y", 5], ["E", 4], ["K", 3.0], ["X", 6], ["F", 3]],
+	[["N", 4, 6], ["U", 5], ["N", 4, 6], ["U", 4]],
+	[["K", 3.0], ["X", 6], ["E", 4], ["F", 3], ["Y", 5]],
+	[["X", 6], ["Y", 5], ["E", 4], ["K", 3.0], ["F", 3], ["U", 5]],
+]
+
 const LEVELS := [
 	{"name": "ENTRANCE", "world": 0, "theme": 0, "par": 45.0, "steps": [
 		["G", 1.5], ["P", 6, 8], ["C", 3.5],
@@ -481,7 +504,9 @@ signal relic_taken(pos: Vector3)
 
 
 func _ready() -> void:
-	cfg = LEVELS[clampi(Game.level_index, 0, LEVELS.size() - 1)]
+	# W9: mutable per-build copy (par is extended for the long-course prefix).
+	cfg = (LEVELS[clampi(Game.level_index, 0, LEVELS.size() - 1)] as Dictionary).duplicate(true)
+	cfg["par"] = float(cfg["par"]) + SNAKE_PAR_EXTRA
 	theme = THEMES[int(cfg["theme"])]
 	# W4 PERF: MultiMesh batch roots (visual-only decor; collision/nav untouched).
 	_props_root = Node3D.new()
@@ -495,7 +520,8 @@ func _ready() -> void:
 	var ch_s0 := get_child_count()
 	_pad(6, 6, 0, "start")
 	_tag_route(nav_s0, box_s0, ch_s0)
-	var steps: Array = cfg["steps"]
+	var steps: Array = _snake_steps(int(cfg.get("world", 0)), Game.level_index)
+	steps.append_array(cfg["steps"])
 	for i in range(steps.size()):
 		_do_step(steps[i], steps[i + 1] if i + 1 < steps.size() else null)
 	var nav_g0 := nav.size()
@@ -532,6 +558,76 @@ func _build_interior_shell() -> void:
 		"kill_y": kill_y, "theme": theme, "level_index": Game.level_index,
 		"spawn": spawn_point, "goal": goal_pos,
 	})
+
+
+## W9: forward distance covered by one snake-lane step code (same arithmetic
+## as the _step builders: P -> l, G -> d, hazards -> their pad length).
+func _snake_step_len(s: Array) -> float:
+	match String(s[0]):
+		"G":
+			return float(s[1])
+		"P":
+			return float(s[2])
+		"K", "X", "Y", "E", "U":
+			return float(s[1])
+		"N":
+			return float(s[2])
+		"F":
+			return 1.2 + 2.2 * (float(int(s[1])) - 1.0) + 1.2
+	return 0.0
+
+
+## W9: one straight lane of exactly `target` metres, built from repeated
+## [gap, pad, hazard, pad] cells (fits the wing palette) plus a closing pad.
+## Ends on solid ground so the lane connector turn has a valid corner.
+func _snake_lane_steps(target: float, haz: Array, phase: int) -> Array:
+	var out: Array = []
+	var acc := 0.0
+	var hi := phase
+	while true:
+		var hz: Array = haz[hi % haz.size()]
+		var cell := 2.0 + 6.0 + _snake_step_len(hz) + 6.0
+		if acc + cell > target - 4.0:
+			break
+		out.append(["G", 2.0])
+		out.append(["P", 4, 6])
+		out.append(hz.duplicate())
+		out.append(["P", 4, 6])
+		acc += cell
+		hi += 1
+	var rem := target - acc
+	if rem > 8.0:
+		out.append(["G", 2.0])
+		out.append(["P", 4, rem - 2.0])
+	else:
+		out.append(["P", 4, maxf(rem, 2.0)])
+	return out
+
+
+## W9: full serpentine prefix. Lanes alternate N/S heading; connectors always
+## turn east by SNAKE_PITCH (gap + bridge pad), so all north-bound lanes end
+## on the same north line while south ends step back lane by lane (corridor
+## stays clear of the chamber's own fork subtree, which begins after the
+## SNAKE_RUNWAY exit leg). Returns relative step codes -- heading-agnostic.
+func _snake_steps(world: int, lvl: int) -> Array:
+	var out: Array = []
+	var haz: Array = SNAKE_HAZ[clampi(world, 0, SNAKE_HAZ.size() - 1)]
+	var lens: Array = [SNAKE_LANE_LENS[0]]
+	for i in range(1, SNAKE_LANE_LENS.size()):
+		lens.append(SNAKE_LANE_LENS[i])
+		lens.append(SNAKE_LANE_LENS[i])   # south leg, then north leg back to the line
+	var phase := lvl * 3 + world
+	for li in range(lens.size()):
+		out.append_array(_snake_lane_steps(float(lens[li]), haz, phase))
+		phase += 2
+		if li < lens.size() - 1:
+			var t := 1 if li % 2 == 0 else -1
+			out.append(["T", t])
+			out.append(["G", SNAKE_LATERAL_GAP])
+			out.append(["P", 4, SNAKE_PITCH - SNAKE_LATERAL_GAP])
+			out.append(["T", t])
+	out.append(["P", 4, SNAKE_RUNWAY])
+	return out
 
 
 func _do_step(s: Array, next_step = null) -> void:
@@ -982,9 +1078,7 @@ func _blade(w: float) -> void:
 	col.shape = sh
 	body.add_child(col)
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = bsize
-	mi.mesh = bm
+	mi.mesh = _cached_box(bsize)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.75, 0.78, 0.82)
 	mat.metallic = 0.7
@@ -1033,9 +1127,7 @@ func _crumble(n: int) -> void:
 		col.shape = sh
 		body.add_child(col)
 		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(2, 0.5, 2)
-		mi.mesh = bm
+		mi.mesh = _cached_box(Vector3(2, 0.5, 2))
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.6, 0.5, 0.35)
 		mat.roughness = 0.9
@@ -1255,9 +1347,7 @@ func _scythe(w: float) -> void:
 	pivot.sync_to_physics = true
 	pivot.position = center + Vector3(0, 3.2, 0)
 	var arm := MeshInstance3D.new()
-	var am := BoxMesh.new()
-	am.size = Vector3(0.14, 2.4, 0.14)
-	arm.mesh = am
+	arm.mesh = _cached_box(Vector3(0.14, 2.4, 0.14))
 	arm.position = Vector3(0, -1.2, 0)
 	var amat := StandardMaterial3D.new()
 	amat.albedo_color = Color(0.35, 0.3, 0.25)
@@ -1265,9 +1355,7 @@ func _scythe(w: float) -> void:
 	arm.material_override = amat
 	pivot.add_child(arm)
 	var blade := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.7, 0.55, 0.22)
-	blade.mesh = bm
+	blade.mesh = _cached_box(Vector3(1.7, 0.55, 0.22))
 	blade.position = Vector3(0, -2.45, 0)
 	var bmat := StandardMaterial3D.new()
 	bmat.albedo_color = Color(0.78, 0.8, 0.84)
@@ -1403,9 +1491,7 @@ func _sand(w: float, l: float) -> void:
 	col.shape = sh
 	body.add_child(col)
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
+	mi.mesh = _cached_box(size)
 	mi.position = body.position
 	var mat := StandardMaterial3D.new()
 	# W4C-fix: sinking sand must be readable at a glance (visual critic blocker).
@@ -1716,19 +1802,15 @@ func _special_count() -> int:
 
 
 func _build_flag(cp: Vector3) -> void:
+	# W9: long courses add 6x more checkpoints -- share the two flag meshes
+	# (static cache) instead of a new BoxMesh per flag (unique-mesh diet).
 	var pole := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.12, 1.7, 0.12)
-	pole.mesh = bm
+	pole.mesh = _cached_box(Vector3(0.12, 1.7, 0.12))
 	pole.position = cp + Vector3(0, -0.65, 0)
-	var pm := StandardMaterial3D.new()
-	pm.albedo_color = Color(0.85, 0.85, 0.9)
-	pole.material_override = pm
+	pole.material_override = smat(Color(0.85, 0.85, 0.9), 1.0)
 	add_child(pole)
 	var flag := MeshInstance3D.new()
-	var fm := BoxMesh.new()
-	fm.size = Vector3(0.75, 0.45, 0.08)
-	flag.mesh = fm
+	flag.mesh = _cached_box(Vector3(0.75, 0.45, 0.08))
 	flag.position = cp + Vector3(0.42, 0.55, 0)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.9, 0.25, 0.25)
@@ -1860,13 +1942,9 @@ func _spawn_coin(parent: Node3D, lpos: Vector3) -> void:
 	# W4 PERF: share one cylinder mesh across all coins (unique-mesh diet).
 	mi.mesh = _coin_mesh_get()
 	mi.rotation_degrees = Vector3(90, 0, 0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.82, 0.2)
-	mat.emission_enabled = true
-	mat.emission = Color(0.55, 0.42, 0.05)
-	mat.metallic = 0.6
-	mat.roughness = 0.3
-	mi.material_override = mat
+	# W9: coins are 6x more numerous on long courses -- share one material
+	# (identical look, no per-coin mutation) so draw batching stays intact.
+	mi.material_override = _coin_mat_get()
 	coin.add_child(mi)
 	coin.collected.connect(_on_coin_collected)
 	parent.add_child(coin)
@@ -2010,9 +2088,12 @@ func _build_decorations() -> void:
 	var grass_scene: PackedScene = null
 	if ResourceLoader.exists("res://assets/grass.glb"):
 		grass_scene = load("res://assets/grass.glb")
+	# W9: long courses have 6x more nav points -- keep the grass count ~constant
+	# by striding the spawn index instead of spawning on every second waypoint.
+	var gstep := maxi(2, int(ceil(float(nav.size()) / 36.0)))
 	for i in range(nav.size()):
 		var p: Vector3 = nav[i]["pos"]
-		if grass_scene != null and i % 2 == 0:
+		if grass_scene != null and i % gstep == 0:
 			var g := grass_scene.instantiate()
 			g.position = p + Vector3(1.6, -0.6, 0.0)
 			g.rotation.y = float(i) * 1.7
@@ -2136,6 +2217,10 @@ func _build_torches(flame_col := Color(1.0, 0.6, 0.2), light_col := Color(1.0, 0
 	flame_mat.emission_energy_multiplier = 2.0
 	var bowl_mat := smat(Color(0.25, 0.20, 0.16), 0.5, false, 1.0, 0.6)
 	var pole_mat := smat(Color(0.3, 0.22, 0.15), 0.9)
+	# W9: long courses have 6x more nav points -- keep the real OmniLight /
+	# ember count ~unchanged (mobile light budget) by striding the torch index;
+	# the batched flame geometry still decorates every torch.
+	var lstride := maxi(1, int(ceil(float(nav.size()) / 48.0)))
 	for i in range(nav.size()):
 		if i % 2 != 0:
 			continue
@@ -2149,6 +2234,8 @@ func _build_torches(flame_col := Color(1.0, 0.6, 0.2), light_col := Color(1.0, 0
 				Vector3(0.44, 0.16, 0.44), Color(0.25, 0.20, 0.16), 0.5, false, bowl_mat)
 		_batch_add(_shell_root, "box", p + Vector3(1.8, 0.95, 0.0),
 				Vector3(0.3, 0.4, 0.3), flame_col, 0.5, true, flame_mat)
+		if (i / 2) % lstride != 0:
+			continue
 		# W5A: rising ember accents (6 particles, budget-guarded).
 		var ember := _make_fx(6, p + Vector3(1.8, 1.2, 0.0),
 				Color(flame_col.r, flame_col.g, flame_col.b, 0.9),
@@ -2278,9 +2365,24 @@ func _build_theme_props() -> void:
 			var p: Vector3 = nav[i]["pos"]
 			var ang := rng.randf() * TAU
 			var dist := rng.randf_range(6.0, 10.0)
+			var px := p.x + cos(ang) * dist
+			var pz := p.z + sin(ang) * dist
+			# W9: with 6x more route (tight snake lanes 12 m apart) a prop 6-10 m
+			# off one lane can land on another lane's pads -- skip if it is close
+			# to ANY other nav waypoint (grid-free O(n^2) is fine: ~150 pts).
+			var clear := true
+			for j in range(nav.size()):
+				if j == i:
+					continue
+				var q: Vector3 = nav[j]["pos"]
+				if absf(q.y - p.y) < 3.0 and Vector2(q.x - px, q.z - pz).length() < 3.5:
+					clear = false
+					break
+			if not clear:
+				continue
 			# -0.6: nav waypoint y is pad-top + 0.6 (eye height); drop props to the
 			# pad surface so they sit on the ground instead of floating (matches grass).
-			_spawn_theme_prop(world_name, p.x + cos(ang) * dist, p.y - 0.6, p.z + sin(ang) * dist, rng)
+			_spawn_theme_prop(world_name, px, p.y - 0.6, pz, rng)
 
 
 func _spawn_theme_prop(world: String, x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
@@ -2371,6 +2473,21 @@ static var _mat_cache := {}
 static var _geo_batch := {}
 
 
+static var _box_mesh_cache := {}
+
+
+## W9: shared BoxMesh per exact size (flag poles/cloth, crumble slabs,
+## blade/scythe bodies, sand pads). Long courses multiply these dynamic
+## objects 6x; reusing the mesh keeps the unique-mesh budget flat.
+static func _cached_box(size: Vector3) -> BoxMesh:
+	var key := "%.3f|%.3f|%.3f" % [size.x, size.y, size.z]
+	if not _box_mesh_cache.has(key):
+		var bm := BoxMesh.new()
+		bm.size = size
+		_box_mesh_cache[key] = bm
+	return _box_mesh_cache[key]
+
+
 static func mesh_box() -> BoxMesh:
 	if _box_mesh == null:
 		_box_mesh = BoxMesh.new()
@@ -2396,6 +2513,21 @@ static func mesh_sphere() -> SphereMesh:
 		_sphere_mesh.radial_segments = 8
 		_sphere_mesh.rings = 6
 	return _sphere_mesh
+
+
+static var _coin_mat: StandardMaterial3D = null
+
+
+static func _coin_mat_get() -> StandardMaterial3D:
+	if _coin_mat == null:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(1.0, 0.82, 0.2)
+		mat.emission_enabled = true
+		mat.emission = Color(0.55, 0.42, 0.05)
+		mat.metallic = 0.6
+		mat.roughness = 0.3
+		_coin_mat = mat
+	return _coin_mat
 
 
 static func _coin_mesh_get() -> CylinderMesh:

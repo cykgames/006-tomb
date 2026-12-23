@@ -161,7 +161,8 @@ func _run_level(lvl: int) -> void:
 	var hud: CanvasLayer = harness.get_node("HUD")
 	var cam: Camera3D = harness.get_node("CameraRig")
 	cam.make_current()
-	var cap: float = float(cfg["par"]) + MARGIN
+	# W9: level.cfg carries the effective par (chamber par + long-course prefix).
+	var cap: float = float(level.cfg["par"]) + MARGIN
 	_finished = false
 	_final_time = 0.0
 	level.finished.connect(_on_level_finished)

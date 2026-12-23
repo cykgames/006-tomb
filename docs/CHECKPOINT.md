@@ -529,3 +529,46 @@ volume), L29 after its first elevated pad (main turns -x there).
   LEVEL_SELECT / MUSIC_MAP / JOYSTICK / MIGRATION / SHELL / W4_POLISH /
   AUDIO_ASSETS / static python tests); Main.tscn headless boot clean.
 - APK: exported `build/006-tomb.apk` (v0.1.9 / code 109).
+
+## W9 — long courses: route x6+ (2026-12-23)
+
+User (Agent Room): "太快抵達終點了吧，規模大點，路徑至少要現在的 6 倍".
+
+**Approach**: every chamber gets a shared serpentine PREFIX before its own
+steps (`_snake_steps` in `LevelGen.gd`), built while `_route_id == -1`, so
+it lands in the shared prefix: all three W8 routes (main + upper + lower)
+lengthen together and the fork/goal geometry, hazards and per-route coin
+logic are untouched.
+
+- 7 lanes, `SNAKE_PITCH = 12 m` apart; north-bound lanes all end on the same
+  north line, south ends step back lane by lane (44/44/48/52 m lane pairs
+  `SNAKE_LANE_LENS`), so the corridor never overlaps itself; every connector
+  is `T -> G 3 -> P 4x9 -> T` (east 12 m).
+- Lane filler `_snake_lane_steps(target, haz, phase)`: repeats
+  `[G 2, P 4x6, hazard, P 4x6]` cells using the wing's own hazard palette
+  `SNAKE_HAZ` (same codes the wing's chambers already use) + closing pad,
+  exact remaining length via last pad. 12 turn steps in the prefix.
+- `SNAKE_RUNWAY = 24 m` exit leg between the last lane and the chamber's
+  original steps: keeps the fork subtree (extends up to 40 m forward /
+  +-52 m sideways / 3 m back) clear of the snake corridor (incl. 10 m kill
+  strip widths; verified by `test_multi_goal` cross-route + hazard checks).
+- `cfg` is duplicated per build (LEVELS stays const) and effective
+  `par = par + SNAKE_PAR_EXTRA (300 s)` -> 345-370 s; `levels_runner.gd`
+  reads `level.cfg["par"]` for the bot cap.
+- Mobile budgets kept flat: torch OmniLights / embers strided
+  (`ceil(nav/48)`), grass strided (`ceil(nav/36)`), theme props skip any
+  spot within 3.5 m of another nav waypoint (tight snake lanes), flag/coin
+  meshes + coin/pole materials shared (`_cached_box`, `_coin_mat_get`),
+  crumble/blade/scythe/sand meshes shared.
+
+**Verification**
+- NEW `tools/test_scale.gd`: snake prefix = 428 m; ALL 90 routes >= 6x the
+  pre-W9 baseline (measured 921d958): actual 477-536 m, ratio x7.99..x13.86;
+  par check -> SCALE_PASS.
+- `test_routes` ROUTES_PASS, `test_multi_goal` MULTIGOAL_PASS.
+- Bot clear sweeps: route 0 / 1 / 2 each 30/30 CLEAR_PASS (~80-105 s sim per
+  level, wall ~90 s per full sweep), struct 30/30 STRUCT_PASS.
+- Full battery green: W4COUNT / W5COUNT / THEMES / LEVEL_SELECT / MUSIC_MAP /
+  JOYSTICK / MIGRATION / SHELL / W4_POLISH (unique meshes 1914 < 2500) /
+  AUDIO_ASSETS + 4 static python tests; `Main.tscn` headless boot clean.
+- APK: exported `build/006-tomb.apk` (v0.2.0 / code 110).
