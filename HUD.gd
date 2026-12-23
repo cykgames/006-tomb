@@ -429,14 +429,23 @@ func _process(delta: float) -> void:
 		time += delta
 		_time_label.text = "TIME %05.1f" % time
 		# W4 VISUAL: course-progress = distance covered toward the goal.
+		# W8 multi-route: target = NEAREST goal gate; coin denominator = coins
+		# attainable on the route that leads to that gate.
 		if _progress != null:
 			var lvl: Variant = player.get("level")
 			if lvl != null:
 				var gp: Vector3 = lvl.get("goal_pos")
+				if lvl.has_method("nearest_goal"):
+					gp = lvl.nearest_goal(player.position)
 				var sp: Vector3 = lvl.get("spawn_point")
 				var total := sp.distance_to(gp)
 				if total > 0.001:
 					_progress.value = clampf(1.0 - player.position.distance_to(gp) / total, 0.0, 1.0)
+				if lvl.has_method("coins_for_route_at"):
+					var n: int = int(lvl.coins_for_route_at(player.position))
+					if n != _coin_total:
+						_coin_total = n
+						_coin_label.text = "COIN %d/%d" % [coins, maxi(_coin_total, coins)]
 	_tick += 1
 	if DisplayServer.get_name() == "headless" and _tick % 600 == 0:
 		print("HUDREPORT level=", Game.level_index, " time=", snappedf(time, 0.1), " falls=", falls, " coins=", coins, " relics=", Game.relic_count(), " pos=", player.position)
@@ -492,7 +501,7 @@ func add_fall() -> void:
 
 func add_coin() -> void:
 	coins += 1
-	_coin_label.text = "COIN %d/%d" % [coins, _coin_total]
+	_coin_label.text = "COIN %d/%d" % [coins, maxi(_coin_total, coins)]
 
 
 func add_relic() -> void:

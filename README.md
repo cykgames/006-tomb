@@ -100,6 +100,16 @@ Inherited obby codes still parse: `P`=pad(w,l,dy) `G`=gap(d) `L`=lava(d)
 - `D` gate(id,w) — blocking wall; collision off + faded when opened
 - `R` relic(id) — golden idol; persisted in `Game.progress["relics"]`
 
+W8 multi-route:
+- `["H", [[steps...], [steps...], ...]]` fork — every branch is built from
+  the fork point (it opens with its own `T` turn) and closes with its own
+  goal pad + gate; the parent route resumes afterwards. Reaching **any** goal
+  gate clears the level, and the all-coins star is judged on the cleared
+  route's own coin total. Every chamber has 3 goals: main route (id 0), an
+  upper branch (climb / pillar elevator, +2..3 m) and a lower branch (drop
+  pad, −2 m + wing hazard). Headless bot picks a route with
+  `Game.bot_route` (`-- route=0|1|2` on `tools/test_w4_runner.tscn`).
+
 Start (6×6) and goal (6×6) pads are added automatically. The Treasure Sanctum
 has `"treasure": true`; its goal checks `Game.relic_count() >= 3`.
 

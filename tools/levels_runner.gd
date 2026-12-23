@@ -73,6 +73,7 @@ func _ready() -> void:
 				"mode": mode = kv[1]
 				"start": level_start = int(kv[1])
 				"count": level_count = int(kv[1])
+				"route": Game.bot_route = int(kv[1])
 	if mode == "struct":
 		await _run_struct()
 	else:
@@ -83,8 +84,11 @@ func _ready() -> void:
 			await _run_level(lvl)
 		if level_start == 0 and level_count >= Game.LEVEL_COUNT:
 			# Full sweep: the bot must have collected every relic en route.
-			_expect(Game.relic_count() == Game.RELICS_NEEDED,
-				"full sweep collected all relics (%d/%d)" % [Game.relic_count(), Game.RELICS_NEEDED])
+			# W8: relics live on the MAIN route (route 0), branch sweeps
+			# (route >= 1) are not expected to pick them up.
+			if Game.bot_route == 0:
+				_expect(Game.relic_count() == Game.RELICS_NEEDED,
+					"full sweep collected all relics (%d/%d)" % [Game.relic_count(), Game.RELICS_NEEDED])
 	_expect(_save_sig() == _save_before, "save hash unchanged across shard (mode=%s)" % mode)
 	var wall := float(Time.get_ticks_msec() - _wall0) / 1000.0
 	print("SHARD_META " + JSON.stringify({
@@ -109,17 +113,31 @@ func _run_struct() -> void:
 		add_child(lg)
 		await get_tree().process_frame
 		var spawn_ok := _finite3(lg.spawn_point)
-		var goal_ok := _finite3(lg.goal_pos)
-		var last: Vector3 = lg.nav[lg.nav.size() - 1]["pos"]
-		var ok: bool = spawn_ok and goal_ok and lg.nav.size() > 0 \
+		var goals: Array = lg.goal_positions
+		var goal_ok: bool = _finite3(lg.goal_pos) and goals.size() >= 2
+		# W8 multi-goal: EVERY goal gate needs a finite pad position and a nav
+		# waypoint sitting on it (kind == "goal" + within 8 m).
+		var nav_goal_ok := true
+		for gp in goals:
+			if not _finite3(gp):
+				nav_goal_ok = false
+				continue
+			var near := false
+			for n in lg.nav:
+				if String(n.get("kind", "")) == "goal" and (n["pos"] as Vector3).distance_to(gp) < 8.0:
+					near = true
+					break
+			if not near:
+				nav_goal_ok = false
+		var ok: bool = spawn_ok and goal_ok and nav_goal_ok and lg.nav.size() > 0 \
 			and lg.checkpoints.size() >= 1 and lg.kill_y < lg.spawn_point.y \
-			and lg.goal_pos.distance_to(lg.spawn_point) > 3.0 \
-			and last.distance_to(lg.goal_pos) < 8.0
+			and lg.goal_pos.distance_to(lg.spawn_point) > 3.0
 		_expect(ok, "L%d %s struct (nav=%d cp=%d kill_y=%.1f<spawn=%.1f)" % [
 			lvl, lg.cfg["name"], lg.nav.size(), lg.checkpoints.size(), lg.kill_y, lg.spawn_point.y])
 		_results.append({"level": lvl, "name": lg.cfg["name"], "mode": "struct",
 			"result": ("STRUCT_PASS" if ok else "STRUCT_FAIL"),
-			"nav": lg.nav.size(), "checkpoints": lg.checkpoints.size(), "coins": lg.coin_total})
+			"nav": lg.nav.size(), "checkpoints": lg.checkpoints.size(), "coins": lg.coin_total,
+			"goals": lg.goal_positions.size(), "routes": lg.route_count})
 		print("LEVEL_RESULT " + JSON.stringify(_results[_results.size() - 1]))
 		lg.queue_free()
 		await get_tree().process_frame
@@ -167,7 +185,7 @@ func _run_level(lvl: int) -> void:
 	_expect(_finished, "L%d %s cleared within cap (finished=%s sim_t=%.2f cap=%.1f falls=%d)" % [
 		lvl, lname, _finished, sim_t, cap, falls])
 	_results.append({"level": lvl, "name": lname, "mode": mode,
-		"result": ("CLEAR_PASS" if _finished else "FAIL"),
+		"result": ("CLEAR_PASS" if _finished else "FAIL"), "route": Game.bot_route,
 		"sim_time": snappedf(sim_t, 0.01), "cap": cap, "falls": falls,
 		"finished": _finished, "final_time": snappedf(_final_time, 0.01)})
 	print("LEVEL_RESULT " + JSON.stringify(_results[_results.size() - 1]))

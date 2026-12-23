@@ -20,6 +20,9 @@ const RELIC_IDS: Array = ["relic1", "relic2", "relic3", "relic4", "relic5", "rel
 
 var level_index := 0
 var headless := false
+## W8 multi-route: which route the headless bot follows on fork levels.
+## 0 = main route (default), 1..N = fork branches in level-data order.
+var bot_route := 0
 var progress := {"version": SAVE_VERSION}
 ## Test-only guard: harness sets true to block all progress writes.
 ## Default false -> gameplay/save behavior unchanged.

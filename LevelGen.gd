@@ -185,97 +185,245 @@ const THEMES := [
 ##        W=lever(door_id) A=pressure plate(door_id) D=door(id,w) R=relic(id)
 ## W4A:   Y=scythe(w) E=spike trap(d) N=sand(w,l) U=flood(d) J=key
 ##        O=locked door(id,w) Q=pillar elevator(d)
+## W8:    H=multi-route fork: ["H", [[steps...], [steps...], ...]]. Each
+##        branch is built from the fork cursor (it opens with its own T turn)
+##        and closes with its OWN goal pad + gate; the parent route then
+##        resumes from the fork point and keeps going to its own goal.
+##        Reaching ANY goal gate clears the level (multi-target route).
+##        Every goal gate carries its own route coin total (prefix + route).
 ## Start pad (6x6) and goal pad (6x6) are added automatically.
 ## Wings: 0 THE TOMB (0-5), 1 THE CRYPT (6-11), 2 THE OASIS (12-17),
 ## 3 THE SKY VAULT (18-23), 4 THE ABYSS (24-29). Relics 1-6 gate the
 ## treasure finale at index 29. Original chambers 0-4 keep their indices;
 ## the original TREASURE SANCTUM (old index 5) moved to 29 (save v2).
 const LEVELS := [
-	# --- Wing 0: THE TOMB (original chambers 0-4 + new SUNKEN COURT) ---
 	{"name": "ENTRANCE", "world": 0, "theme": 0, "par": 45.0, "steps": [
-		["G", 1.5], ["P", 6, 8], ["C", 3.5], ["T", 1], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
+		["G", 1.5], ["P", 6, 8], ["C", 3.5],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
 	{"name": "BLADE HALL", "world": 0, "theme": 1, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["X", 6], ["G", 3.0], ["P", 4, 6],
-		["F", 3], ["P", 4, 8], ["X", 6], ["G", 2.5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["X", 6], ["P", 4, 6], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["X", 6], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["X", 6], ["G", 3.0], ["P", 4, 6], ["F", 3], ["P", 4, 8], ["X", 6], ["G", 2.5], ["P", 4, 8]]},
 	{"name": "LEVER GATE", "world": 0, "theme": 2, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["W", 0], ["G", 2.5], ["P", 4, 4],
-		["D", 0, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic1"], ["G", 3.0], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["W", 0], ["G", 2.5], ["P", 4, 4], ["D", 0, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic1"], ["G", 3.0], ["P", 4, 8]]},
 	{"name": "PRESSURE PATH", "world": 0, "theme": 3, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["A", 1], ["K", 3.0], ["P", 4, 6],
-		["D", 1, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic2"], ["G", 3.0], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["K", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["A", 1], ["K", 3.0], ["P", 4, 6], ["D", 1, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic2"], ["G", 3.0], ["P", 4, 8]]},
 	{"name": "CRUMBLE DEPTHS", "world": 0, "theme": 2, "par": 65.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["F", 3], ["X", 6], ["P", 4, 6],
-		["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["X", 6], ["P", 4, 6], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["F", 3], ["X", 6], ["P", 4, 6], ["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
 	{"name": "SUNKEN COURT", "world": 0, "theme": 0, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["Y", 5], ["P", 4, 6],
-		["K", 3.0], ["P", 4, 8]]},
-	# --- Wing 1: THE CRYPT (scythes + spike traps) ---
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["X", 6], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["N", 4, 6], ["Y", 5], ["P", 4, 6], ["K", 3.0], ["P", 4, 8]]},
 	{"name": "OSSUARY", "world": 1, "theme": 4, "par": 50.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["Y", 5], ["P", 4, 6], ["T", -1], ["Y", 5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["Y", 5], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["Y", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["Y", 5], ["P", 4, 6], ["T", -1], ["Y", 5], ["P", 4, 8]]},
 	{"name": "SPIKE HOLLOW", "world": 1, "theme": 15, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["E", 4], ["P", 4, 6], ["T", 1], ["E", 4], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["E", 4], ["P", 4, 6], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["E", 4], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["E", 4], ["P", 4, 6], ["T", 1], ["E", 4], ["P", 4, 8]]},
 	{"name": "BONE GALLERY", "world": 1, "theme": 4, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["Y", 5], ["E", 4], ["P", 4, 6],
-		["R", "relic4"], ["G", 3.0], ["P", 4, 8], ["T", -1]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["Y", 5], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["Y", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["Y", 5], ["E", 4], ["P", 4, 6], ["R", "relic4"], ["G", 3.0], ["P", 4, 8], ["T", -1]]},
 	{"name": "CRYPT RUN", "world": 1, "theme": 10, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["X", 6], ["P", 4, 4], ["Y", 5], ["F", 3], ["P", 4, 6],
-		["T", 1], ["E", 4], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["X", 6], ["P", 4, 6], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["E", 4], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["X", 6], ["P", 4, 4], ["Y", 5], ["F", 3], ["P", 4, 6], ["T", 1], ["E", 4], ["P", 4, 8]]},
 	{"name": "SILENT NAVE", "world": 1, "theme": 4, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["E", 3], ["P", 4, 4], ["E", 3], ["P", 4, 6],
-		["T", -1], ["Y", 5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["E", 4], ["P", 4, 6], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["Y", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["E", 3], ["P", 4, 4], ["E", 3], ["P", 4, 6], ["T", -1], ["Y", 5], ["P", 4, 8]]},
 	{"name": "CATACOMB GAP", "world": 1, "theme": 14, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["G", 3.0], ["P", 4, 6], ["X", 6],
-		["G", 3.0], ["P", 4, 8], ["T", 1]]},
-	# --- Wing 2: THE OASIS (sand + flood) ---
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["G", 3.0], ["P", 4, 6], ["X", 6], ["G", 3.0], ["P", 4, 8], ["T", 1]]},
 	{"name": "PALM SHORE", "world": 2, "theme": 5, "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["N", 4, 6], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["U", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["N", 4, 6], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["P", 4, 8]]},
 	{"name": "MIRAGE WELL", "world": 2, "theme": 11, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["U", 5], ["P", 4, 6], ["T", 1], ["N", 4, 6], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["U", 5], ["P", 4, 6], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["U", 5], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["U", 5], ["P", 4, 6], ["T", 1], ["N", 4, 6], ["P", 4, 8]]},
 	{"name": "LOTUS MARSH", "world": 2, "theme": 5, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["U", 5], ["P", 4, 6], ["R", "relic5"],
-		["G", 3.0], ["P", 4, 8], ["T", -1]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["U", 5], ["P", 4, 6], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["U", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["U", 5], ["P", 4, 6], ["R", "relic5"], ["G", 3.0], ["P", 4, 8], ["T", -1]]},
 	{"name": "SUNKEN BAZAAR", "world": 2, "theme": 11, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["U", 5], ["C", 3.0], ["P", 4, 8], ["T", 1]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["U", 5], ["P", 4, 6], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["U", 5], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["N", 4, 6], ["U", 5], ["C", 3.0], ["P", 4, 8], ["T", 1]]},
 	{"name": "DRY CANAL", "world": 2, "theme": 5, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["U", 4], ["U", 4], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["U", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["U", 4], ["U", 4], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["P", 4, 8]]},
 	{"name": "OASIS CROWN", "world": 2, "theme": 5, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["N", 4, 4], ["Y", 5], ["U", 5], ["P", 4, 8], ["T", 1]]},
-	# --- Wing 3: THE SKY VAULT (pillar elevators + keys) ---
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["Y", 5], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["U", 5], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["N", 4, 4], ["Y", 5], ["U", 5], ["P", 4, 8], ["T", 1]]},
 	{"name": "CLOUD STAIR", "world": 3, "theme": 6, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["Q", 5],
-		["P", 4, 6, 2.0], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["P", 4, 8]]},
 	{"name": "WIND TERRACE", "world": 3, "theme": 9, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["C", 3.5], ["T", 1], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["X", 6], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["C", 3.5], ["T", 1], ["P", 4, 8]]},
 	{"name": "KEYED SANCTUM", "world": 3, "theme": 6, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["J"], ["P", 4, 6], ["O", 0, 6],
-		["R", "relic6"], ["G", 3.0], ["P", 4, 8], ["T", -1]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["J"], ["P", 4, 6], ["O", 0, 6], ["R", "relic6"], ["G", 3.0], ["P", 4, 8], ["T", -1]]},
 	{"name": "HANGING GARDENS", "world": 3, "theme": 15, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["T", 1], ["V", 3], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["E", 4], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["T", 1], ["V", 3], ["P", 4, 8]]},
 	{"name": "STORM ARCHIVE", "world": 3, "theme": 6, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["J"], ["X", 6], ["O", 0, 6], ["P", 4, 8], ["T", -1]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["X", 6], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["J"], ["X", 6], ["O", 0, 6], ["P", 4, 8], ["T", -1]]},
 	{"name": "VAULT APEX", "world": 3, "theme": 16, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["T", 1], ["Y", 5],
-		["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
-	# --- Wing 4: THE ABYSS (everything combined; treasure finale) ---
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["T", 1], ["Y", 5], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
 	{"name": "DESCENT", "world": 4, "theme": 7, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["K", 3.0], ["Y", 5], ["P", 4, 6], ["T", -1], ["E", 4], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["Y", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["K", 3.0], ["Y", 5], ["P", 4, 6], ["T", -1], ["E", 4], ["P", 4, 8]]},
 	{"name": "VOID BRIDGE", "world": 4, "theme": 12, "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["G", 3.0], ["U", 5], ["P", 4, 6], ["T", 1], ["G", 2.5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["U", 5], ["P", 4, 6], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["U", 5], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["G", 3.0], ["U", 5], ["P", 4, 6], ["T", 1], ["G", 2.5], ["P", 4, 8]]},
 	{"name": "MAGMA WEB", "world": 4, "theme": 7, "par": 65.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["L", 3], ["Y", 5], ["P", 4, 6], ["T", -1], ["L", 3], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["Y", 5], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["L", 3], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["L", 3], ["Y", 5], ["P", 4, 6], ["T", -1], ["L", 3], ["P", 4, 8]]},
 	{"name": "LAST GAUNTLET", "world": 4, "theme": 13, "par": 65.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["X", 6], ["E", 4], ["Y", 5], ["F", 3], ["P", 4, 8], ["T", 1]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["X", 6], ["P", 4, 6], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["E", 4], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]],
+		["T", -1], ["X", 6], ["E", 4], ["Y", 5], ["F", 3], ["P", 4, 8], ["T", 1]]},
 	{"name": "ABYSS GATE", "world": 4, "theme": 7, "par": 65.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["J"], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["O", 0, 6], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6],
+		["H", [
+			[["G", 3.0], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]],
+		["T", 1], ["J"], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["O", 0, 6], ["P", 4, 8]]},
 	{"name": "TREASURE SANCTUM", "world": 4, "theme": 8, "par": 70.0, "treasure": true, "steps": [
 		["G", 2.5], ["P", 4, 6], ["C", 3.5], ["T", -1], ["W", 2], ["G", 2.5], ["P", 4, 4],
-		["D", 2, 6], ["G", 2.5], ["P", 4, 10]]},
+		["H", [
+			[["T", 1], ["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]],
+		["D", 2, 6], ["G", 2.5], ["P", 4, 10]]}
 ]
 
 var cfg: Dictionary
 var theme: Dictionary
 var spawn_point := Vector3(0, 1.5, -3)
 var goal_pos := Vector3.ZERO
+## W8 multi-route: every goal gate of the chamber, in build order (branch
+## goals first, then the main route's goal). Reaching ANY one clears the level.
+var goal_positions: Array[Vector3] = []
+## Coins attainable on the route that ends at goal_positions[i] (shared prefix
+## + that route's own pads). The all-coins star is judged per completed route.
+var goal_route_coins: Array[int] = []
+## Set when a goal gate is entered: coins attainable on the cleared route.
+## -1 = no gate entered yet (fall back to coin_total).
+var active_route_coins := -1
+## 1 (single route) or 1 + number of fork branches.
+var route_count := 1
 var kill_y := -12.0
 var checkpoints: Array[Vector3] = []
 var nav: Array = []          # {pos, kind, ref} waypoints for the headless bot
@@ -299,6 +447,17 @@ var _cursor := Vector3.ZERO
 var _dir := 0
 var _min_top := 0.0
 var _boxes: Array = []
+# W8 multi-route build state: route id -1 = shared prefix (before any fork),
+# 0 = main route after a fork, 1..N = fork branches (in list order).
+var _route_id := -1
+var _next_route_id := 1
+var _prefix_coins := 0
+var _route_coin_map := {}
+var _pending_forks: Array = []
+var _cp_anchor := Vector3.ZERO
+var _has_cp_anchor := false
+var _have_primary := false
+var _finish_emitted := false
 var _shell_stats: Dictionary = {}   # InteriorShell.build() result (stats contract)
 var _terrain_body: StaticBody3D
 var _last_pad_w := 6.0            # width of the last placed pad (stripe sizing)
@@ -331,11 +490,23 @@ func _ready() -> void:
 	_shell_root = Node3D.new()
 	_shell_root.name = "ShellDressing"
 	add_child(_shell_root)
+	var nav_s0 := nav.size()
+	var box_s0 := _boxes.size()
+	var ch_s0 := get_child_count()
 	_pad(6, 6, 0, "start")
+	_tag_route(nav_s0, box_s0, ch_s0)
 	var steps: Array = cfg["steps"]
 	for i in range(steps.size()):
 		_do_step(steps[i], steps[i + 1] if i + 1 < steps.size() else null)
+	var nav_g0 := nav.size()
+	var box_g0 := _boxes.size()
+	var ch_g0 := get_child_count()
 	_pad(6, 6, 0, "goal")
+	_tag_route(nav_g0, box_g0, ch_g0)
+	_build_pending_forks()
+	route_count = maxi(1, _next_route_id)
+	if not _have_primary and not goal_positions.is_empty():
+		goal_pos = goal_positions[0]
 	_build_collision()
 	_build_chunk_meshes()
 	_build_decorations()
@@ -365,6 +536,11 @@ func _build_interior_shell() -> void:
 
 func _do_step(s: Array, next_step = null) -> void:
 	var code := String(s[0])
+	# W8: nav / box entries created by this step are tagged with the route
+	# that built them (bot route filter + cross-route overlap test).
+	var nav0 := nav.size()
+	var box0 := _boxes.size()
+	var child0 := get_child_count()
 	# A gap landing stripe only makes sense on the pad that follows the gap.
 	if code != "P" and code != "I":
 		_pending_landing = false
@@ -406,6 +582,78 @@ func _do_step(s: Array, next_step = null) -> void:
 		"J": _key()
 		"O": _lockdoor(int(s[1]), float(s[2]))
 		"Q": _pillar_elevator(float(s[1]))
+		"H": _fork(s[1])
+	_tag_route(nav0, box0, child0)
+
+
+## W8: stamp every nav / box entry and child node added since
+## (nav0, box0, child0) with the current route id. Entries already stamped
+## (nested fork build) are left alone. The child tag feeds the cross-route
+## hazard-overlap test (kill zones / solid dynamic bodies vs other routes' pads).
+func _tag_route(nav0: int, box0: int, child0: int = -1) -> void:
+	for i in range(nav0, nav.size()):
+		if not (nav[i] as Dictionary).has("route"):
+			nav[i]["route"] = _route_id
+	for i in range(box0, _boxes.size()):
+		if not (_boxes[i] as Dictionary).has("route"):
+			_boxes[i]["route"] = _route_id
+	if child0 >= 0:
+		for i in range(child0, get_child_count()):
+			var c := get_child(i)
+			if not c.has_meta("route"):
+				c.set_meta("route", _route_id)
+
+
+## W8 multi-route fork: ["H", [[steps...], [steps...], ...]].
+## The fork only queues its branches (and hands the parent route over to
+## route id 0); the branches are built in _build_pending_forks() AFTER the
+## parent route and its goal pad are complete. This keeps the parent route's
+## hazard creation order (blade/scythe/gas/flood phase = index * step)
+## byte-identical to a single-route chamber, so its timing (and the bot's
+## wait windows) is unchanged by adding branches.
+## Each branch is built from the fork cursor with its own step list (the
+## branch starts with its own "T" turn step, which also drops the corner
+## waypoint the bot needs) and closes with its own goal pad + gate; the fork
+## state is restored for the next branch. A level with 2 branches therefore
+## has 3 goal targets (main route + 2 branches).
+## Note: one nesting level of forks is supported for route coin accounting
+## (a nested fork inside a branch would not fold its ancestor's coins in).
+func _fork(branches: Array) -> void:
+	var parent_route := _route_id if _route_id >= 0 else 0
+	_pending_forks.append({
+		"cursor": _cursor, "dir": _dir, "last_pad_w": _last_pad_w,
+		"last_gap": _last_gap, "cp_anchor": _cp_anchor, "cp_has": _has_cp_anchor,
+		"branches": branches, "parent_route": parent_route,
+	})
+	_route_id = parent_route
+
+
+## W8: build every queued fork branch (called from _ready after the parent
+## route reached its own goal pad).
+func _build_pending_forks() -> void:
+	var fi := 0
+	while fi < _pending_forks.size():
+		var f: Dictionary = _pending_forks[fi]
+		fi += 1
+		for spec in f["branches"]:
+			var bsteps: Array = spec
+			_cursor = f["cursor"]
+			_dir = int(f["dir"])
+			_last_pad_w = float(f["last_pad_w"])
+			_pending_landing = false
+			_last_gap = float(f["last_gap"])
+			_cp_anchor = f["cp_anchor"]
+			_has_cp_anchor = bool(f["cp_has"])
+			_route_id = _next_route_id
+			_next_route_id += 1
+			for j in range(bsteps.size()):
+				_do_step(bsteps[j], bsteps[j + 1] if j + 1 < bsteps.size() else null)
+			var nav0 := nav.size()
+			var box0 := _boxes.size()
+			var ch0 := get_child_count()
+			_pad(6, 6, 0, "goal")
+			_tag_route(nav0, box0, ch0)
+		_route_id = int(f["parent_route"])
 
 
 ## Gap: advance the cursor and telegraph the takeoff edge with hazard
@@ -460,14 +708,26 @@ func _pad(w: float, l: float, dy: float, kind: String) -> void:
 	if kind == "start":
 		spawn_point = center + Vector3(0, THICK / 2.0 + 1.5, 0)
 		checkpoints.append(spawn_point)
+		_cp_anchor = spawn_point
+		_has_cp_anchor = true
 		_build_flag(spawn_point)
 	elif kind == "goal":
-		goal_pos = center + Vector3(0, THICK / 2.0 + 1.5, 0)
-		_build_finish_gate(center + Vector3(0, THICK / 2.0, 0))
+		# W8 multi-route: every goal pad gets its own gate; reaching ANY gate
+		# clears the level. The gate remembers the coins of its own route.
+		var gpos := center + Vector3(0, THICK / 2.0 + 1.5, 0)
+		goal_positions.append(gpos)
+		var gcoins := _route_coins(_route_id)
+		goal_route_coins.append(gcoins)
+		if _route_id <= 0 and not _have_primary:
+			goal_pos = gpos
+			_have_primary = true
+		_build_finish_gate(center + Vector3(0, THICK / 2.0, 0), gcoins)
 	elif l >= 5.0:
 		var cp := _cursor + dir * 1.5 + Vector3(0, dy + 1.5, 0)
-		if checkpoints.is_empty() or cp.distance_to(checkpoints.back()) > 5.0:
+		if not _has_cp_anchor or cp.distance_to(_cp_anchor) > 5.0:
 			checkpoints.append(cp)
+			_cp_anchor = cp
+			_has_cp_anchor = true
 			_build_flag(cp)
 			# Nav waypoint AT the checkpoint so respawn resumes forward (nearest
 			# nav search would otherwise pick a waypoint before the checkpoint).
@@ -749,8 +1009,14 @@ func _blade(w: float) -> void:
 
 
 func blade_safe(b: Dictionary) -> bool:
-	var s := sin(TAU * time / float(b["period"]) + float(b["phase"]))
-	return absf(s) > 0.45
+	var phi := TAU * time / float(b["period"]) + float(b["phase"])
+	var s := sin(phi)
+	# W8: direction-aware. Fork branches also spawn blades, which shifts the
+	# phase of the main-route blade (phase = blades.size() * 1.7); the old
+	# |sin| > 0.45-only gate could then start the crossing while the blade was
+	# sweeping back toward the path. Require far AND moving further away
+	# (d|sin|/dphi > 0), same idea as scythe_safe.
+	return absf(s) > 0.45 and s * cos(phi) > 0.0
 
 
 ## Crumbling floor: collapses 0.7s after being stepped on, respawns after 3s.
@@ -1605,22 +1871,62 @@ func _spawn_coin(parent: Node3D, lpos: Vector3) -> void:
 	coin.collected.connect(_on_coin_collected)
 	parent.add_child(coin)
 	coin_total += 1
+	# W8: attribute the coin to the route being built (prefix = shared).
+	if _route_id < 0:
+		_prefix_coins += 1
+	else:
+		_route_coin_map[_route_id] = int(_route_coin_map.get(_route_id, 0)) + 1
+
+
+## W8: coins attainable on the route that ends at a goal of route `rid`
+## (shared prefix coins + that route's own coins).
+func _route_coins(rid: int) -> int:
+	return _prefix_coins + int(_route_coin_map.get(rid, 0))
+
+
+## W8: goal gate nearest to a world position (HUD progress bar target).
+func nearest_goal(pos: Vector3) -> Vector3:
+	if goal_positions.is_empty():
+		return goal_pos
+	var best := 0
+	var bd := INF
+	for i in range(goal_positions.size()):
+		var d := pos.distance_squared_to(goal_positions[i])
+		if d < bd:
+			bd = d
+			best = i
+	return goal_positions[best]
+
+
+## W8: how many coins the route nearest to `pos` holds (HUD denominator).
+func coins_for_route_at(pos: Vector3) -> int:
+	if goal_positions.is_empty() or goal_route_coins.size() != goal_positions.size():
+		return coin_total
+	var best := 0
+	var bd := INF
+	for i in range(goal_positions.size()):
+		var d := pos.distance_squared_to(goal_positions[i])
+		if d < bd:
+			bd = d
+			best = i
+	return int(goal_route_coins[best])
 
 
 func _on_coin_collected(pos: Vector3) -> void:
 	coin_taken.emit(pos)
 
 
-func _build_finish_gate(pad_top_center: Vector3) -> void:
+func _build_finish_gate(pad_top_center: Vector3, route_coins: int = 0) -> void:
 	var area := Area3D.new()
 	area.name = "GoalArea"
 	area.position = pad_top_center + Vector3(0, 1.5, 0)
+	area.set_meta("route_coins", route_coins)
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(6, 3, 6)
 	col.shape = shape
 	area.add_child(col)
-	area.body_entered.connect(_on_goal_entered)
+	area.body_entered.connect(_on_goal_entered.bind(area))
 	add_child(area)
 	var is_treasure := bool(cfg.get("treasure", false))
 	# W4 PERF: gate pillars -> MultiMesh batch (emissive trim, reads at goal).
@@ -2491,13 +2797,21 @@ func _physics_process(delta: float) -> void:
 				cr["mat"].albedo_color.a = 1.0
 
 
-func _on_goal_entered(body: Node3D) -> void:
+func _on_goal_entered(body: Node3D, area: Area3D = null) -> void:
 	if body.is_in_group("player"):
+		if _finish_emitted:
+			return
 		if cfg.get("treasure", false) and Game.relic_count() < Game.RELICS_NEEDED:
 			var hud := get_node_or_null("../HUD")
 			if hud != null and hud.has_method("toast"):
 				hud.toast("NEED %d RELICS!" % Game.RELICS_NEEDED)
 			return
+		_finish_emitted = true
+		# W8: the cleared route decides the all-coins star (any gate counts).
+		if area != null:
+			active_route_coins = int(area.get_meta("route_coins", coin_total))
+		else:
+			active_route_coins = coin_total
 		finished.emit(_race_time())
 
 

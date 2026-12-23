@@ -472,3 +472,60 @@ User feedback (Agent Room): "006 太無聊，幾乎都是直線 / 選關卡手�
 
 **Regression**: `test_w4_count.gd` ORIG baseline re-pinned to the turn-rich redesign (was pinning the old straight steps) -> W4COUNT 23/23. Full battery green: ROUTES / LEVEL_SELECT_LAYOUT / W4COUNT / TEST_THEMES / MUSIC_MAP / JOYSTICK / AUDIO all PASS.
 - 🔴 Not pushed.
+
+## W8 — multi-goal fork routes (2026-12-23)
+
+User (Agent Room): "可以改成多點目標，任一路線達成都算數" (follows the W7
+"006 都在跑直線" feedback; adds up/down route choices).
+
+**Engine (`LevelGen.gd`)**
+- New step `["H", [[steps...], [steps...], ...]]`: fork. Branches are QUEUED
+  and built AFTER the parent route + its goal pad (`_build_pending_forks`),
+  so the parent route's hazard creation order / phase stays byte-identical
+  to a single-route chamber (W8 lesson: building branches inline shifted the
+  main blade's `phase = blades.size() * 1.7` and broke the bot's wait window
+  on L4).
+- Every branch opens with its own `T` turn step (also drops the corner
+  waypoint the bot needs), runs its steps from the fork cursor, and closes
+  with its OWN goal pad + gate (`_pad` goal case appends `goal_positions` /
+  `goal_route_coins`). The parent resumes after the fork and ends at its own
+  goal (`route id 0`). `route_count = 1 + branches` (= `goal_positions.size()`).
+- Reaching ANY gate emits `finished` once (`_finish_emitted` guard) and sets
+  `active_route_coins` from the gate's `route_coins` meta — the all-coins star
+  is judged on the cleared route's own coin total (`prefix + route coins`).
+- `goal_pos` stays the MAIN route goal (InteriorShell anchoring / fallback);
+  `nearest_goal(pos)` + `coins_for_route_at(pos)` feed the HUD progress bar
+  and the per-route COIN denominator.
+- Nav entries, `_boxes` entries and child nodes are tagged with `"route"`
+  (`_tag_route`): -1 = shared prefix, 0 = main, 1..N = branches.
+- `blade_safe()` is now direction-aware (`|sin|>0.45 and sin*cos>0`), the
+  old |sin|-only gate could start a crossing while the blade swept back in.
+- Bot route filter: `Player._autopilot_think` skips foreign-route nav
+  (`Game.bot_route`, default 0 = main). `tools/levels_runner.gd` accepts
+  `-- route=N`; full-sweep relic assertion only applies to route 0.
+
+**Level data**: all 30 chambers keep their original main route verbatim and
+gain 2 branches at a fork: branch 1 = UPPER (climb 3.0 / pillar elevator +2
+to a higher goal), branch 2 = LOWER (pad at dy -2.0 to a lower goal + wing
+hazard: spike/blade/scythe/gas/flood/lava). 3 goal targets per chamber,
+up + down goals in every chamber. 6 relic steps stay on the main route.
+Fork points: default after the first pad; L0 after its climb ledge (forking
+after P4x12 put the lower branch inside the main spike strip's 10 m kill
+volume), L29 after its first elevated pad (main turns -x there).
+
+**Tests**
+- NEW `tools/test_multi_goal.tscn`: per chamber >=2 goals, gates == goals,
+  up+down goal heights, goals spaced, every goal has a goal nav waypoint,
+  NO cross-route pad XZ overlap, NO cross-route hazard overlap (kill zones /
+  solid bodies vs other routes' pads), entering EVERY gate finishes once
+  with that gate's own route coins.
+- `tools/test_routes.gd`: also asserts >=2 fork branches and >=1 turn in
+  every branch; every goal bends on both axes.
+- `tools/test_w4_count.gd`: ORIG re-pinned (L0-4, L29 now include H), deep
+  recursive compare, relic scan descends into branches.
+- Headless bot sweeps (`tools/test_w4_runner.tscn -- mode=clear route=N`):
+  route 0 / 1 / 2 each 30/30 CLEAR_PASS (wall ~16-19 s each); struct 30/30;
+  full battery green (ROUTES / MULTIGOAL / W4COUNT / W5COUNT / THEMES /
+  LEVEL_SELECT / MUSIC_MAP / JOYSTICK / MIGRATION / SHELL / W4_POLISH /
+  AUDIO_ASSETS / static python tests); Main.tscn headless boot clean.
+- APK: exported `build/006-tomb.apk` (v0.1.9 / code 109).

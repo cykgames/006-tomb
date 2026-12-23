@@ -296,6 +296,15 @@ func _physics_process(delta: float) -> void:
 
 func _autopilot_think(delta: float) -> void:
 	var target: Vector3 = level.goal_pos
+	# W8 multi-route: skip nav waypoints owned by other routes (route -1 =
+	# shared prefix / untagged entries are always followed).
+	var want_route: int = Game.bot_route
+	if want_route >= 0:
+		while _nav_idx < level.nav.size():
+			var nr: int = int((level.nav[_nav_idx] as Dictionary).get("route", -1))
+			if nr < 0 or nr == want_route:
+				break
+			_nav_idx += 1
 	var have_nav: bool = _nav_idx < level.nav.size()
 	_ap_no_advance = false
 	if have_nav:

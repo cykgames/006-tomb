@@ -20,29 +20,42 @@ extends Node
 
 var _fails := 0
 
-## Baseline chambers, verbatim from the LEVELS table. Re-pinned 2026-12-20:
-## all 30 chambers were intentionally redesigned (routes were "all straight",
-## user feedback) to add turns (T) and varied mechanics, so the old pre-W4A
-## verbatim steps no longer apply. This now guards against ACCIDENTAL drift
-## from the current (turn-rich) design.
+## Baseline chambers, verbatim from the LEVELS table. Re-pinned 2026-12-20
+## (turn-rich redesign) and again 2026-12-23 for W8 multi-route forks
+## ["H", [...]]; the comparison is now deep/recursive and the relic scan also
+## descends into fork branches. This guards against ACCIDENTAL drift from the
+## current design.
 const ORIG := [
 	{"name": "ENTRANCE", "par": 45.0, "steps": [
-		["G", 1.5], ["P", 6, 8], ["C", 3.5], ["T", 1], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
+		["G", 1.5], ["P", 6, 8], ["C", 3.5], ["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]], ["T", 1], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
 	{"name": "BLADE HALL", "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["X", 6], ["G", 3.0], ["P", 4, 6],
-		["F", 3], ["P", 4, 8], ["X", 6], ["G", 2.5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["X", 6], ["P", 4, 6], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["X", 6], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
+		]], ["T", -1], ["X", 6], ["G", 3.0], ["P", 4, 6], ["F", 3], ["P", 4, 8], ["X", 6], ["G", 2.5], ["P", 4, 8]]},
 	{"name": "LEVER GATE", "par": 55.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["W", 0], ["G", 2.5], ["P", 4, 4],
-		["D", 0, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic1"], ["G", 3.0], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]], ["T", 1], ["W", 0], ["G", 2.5], ["P", 4, 4], ["D", 0, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic1"], ["G", 3.0], ["P", 4, 8]]},
 	{"name": "PRESSURE PATH", "par": 60.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", -1], ["A", 1], ["K", 3.0], ["P", 4, 6],
-		["D", 1, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic2"], ["G", 3.0], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["H", [
+			[["G", 3.0], ["P", 4, 8], ["K", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 8]],
+			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 6]],
+		]], ["T", -1], ["A", 1], ["K", 3.0], ["P", 4, 6], ["D", 1, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic2"], ["G", 3.0], ["P", 4, 8]]},
 	{"name": "CRUMBLE DEPTHS", "par": 65.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["T", 1], ["F", 3], ["X", 6], ["P", 4, 6],
-		["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
+		["G", 2.5], ["P", 4, 6], ["H", [
+			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["X", 6], ["P", 4, 6], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]], ["T", 1], ["F", 3], ["X", 6], ["P", 4, 6], ["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
 	{"name": "TREASURE SANCTUM", "par": 70.0, "steps": [
-		["G", 2.5], ["P", 4, 6], ["C", 3.5], ["T", -1], ["W", 2], ["G", 2.5], ["P", 4, 4],
-		["D", 2, 6], ["G", 2.5], ["P", 4, 10]]},
+		["G", 2.5], ["P", 4, 6], ["C", 3.5], ["T", -1], ["W", 2], ["G", 2.5], ["P", 4, 4], ["H", [
+			[["T", 1], ["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
+			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
+		]], ["D", 2, 6], ["G", 2.5], ["P", 4, 10]]},
 ]
 
 
@@ -54,27 +67,43 @@ func _expect(cond: bool, what: String) -> void:
 		print("W4COUNT_FAIL: ", what)
 
 
-## Structural step comparison: same length, same code, numeric args equal
-## within 1e-6, string args equal.
-func _steps_eq(a: Array, b: Array) -> bool:
-	if a.size() != b.size():
-		return false
-	for i in range(a.size()):
-		var sa: Array = a[i]
-		var sb: Array = b[i]
-		if sa.size() != sb.size():
+## All relic ids referenced by a step list, descending into W8 fork branches.
+func _relic_ids(steps: Array) -> Array:
+	var out: Array = []
+	for s in steps:
+		var sa: Array = s
+		var code := String(sa[0])
+		if code == "R" and sa.size() >= 2:
+			out.append(String(sa[1]))
+		elif code == "H":
+			for br in sa[1]:
+				out.append_array(_relic_ids(br))
+	return out
+
+
+## Deep value comparison for step tables: nested arrays (W8 fork branch step
+## lists) recurse, numbers compare within 1e-6, strings/bools exactly.
+func _deep_eq(va, vb) -> bool:
+	if va is Array or vb is Array:
+		if not (va is Array) or not (vb is Array):
 			return false
-		if String(sa[0]) != String(sb[0]):
+		if va.size() != vb.size():
 			return false
-		for j in range(1, sa.size()):
-			var va = sa[j]
-			var vb = sb[j]
-			if va is String or vb is String:
-				if String(va) != String(vb):
-					return false
-			elif absf(float(va) - float(vb)) > 1e-6:
+		for i in range(va.size()):
+			if not _deep_eq(va[i], vb[i]):
 				return false
-	return true
+		return true
+	if va is String or vb is String:
+		return String(va) == String(vb)
+	if va is bool or vb is bool:
+		return bool(va) == bool(vb)
+	return absf(float(va) - float(vb)) <= 1e-6
+
+
+## Structural step comparison: same length, same code, args equal (recursive
+## for nested W8 fork branch arrays).
+func _steps_eq(a: Array, b: Array) -> bool:
+	return _deep_eq(a, b)
 
 
 func _ready() -> void:
@@ -129,15 +158,11 @@ func _ready() -> void:
 	_expect(bad_world == 0, "every chamber world in range (%d bad)" % bad_world)
 	_expect(bad_theme == 0, "every chamber theme in range (%d bad)" % bad_theme)
 
-	# Relic ids: relic1..relic6, each exactly once.
+	# Relic ids: relic1..relic6, each exactly once (W8: also scans branch steps).
 	var relic_counts := {}
 	for i in range(levels.size()):
-		var steps: Array = levels[i].get("steps", [])
-		for s in steps:
-			var sa: Array = s
-			if sa.size() >= 2 and String(sa[0]) == "R":
-				var rid := String(sa[1])
-				relic_counts[rid] = int(relic_counts.get(rid, 0)) + 1
+		for rid in _relic_ids(levels[i].get("steps", [])):
+			relic_counts[rid] = int(relic_counts.get(rid, 0)) + 1
 	var expected_relics := ["relic1", "relic2", "relic3", "relic4", "relic5", "relic6"]
 	var bad_relic := 0
 	for rid in expected_relics:

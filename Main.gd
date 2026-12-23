@@ -130,7 +130,10 @@ func _on_finished(t: float) -> void:
 	player.win()
 	var pfalls: int = hud.falls
 	var pcoins: int = hud.coins
+	# W8 multi-route: all-coins star is judged on the route that was cleared.
 	var total: int = level.coin_total
+	if int(level.active_route_coins) >= 0:
+		total = int(level.active_route_coins)
 	var par: float = level.cfg["par"]
 	# Stars: clear = 1, all coins = +1, under par = +1.
 	var stars := 1
