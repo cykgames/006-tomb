@@ -31,6 +31,7 @@ const PILASTER_SPACING := 8.0 # pilaster pitch along the long walls
 const TORCH_SPACING := 10.0   # wall sconce pitch along the long walls
 
 const PROPS_DIR := "res://assets_raw/cc0_props/"
+const GlowFx = preload("res://fx/glow_fx.gd")
 
 ## W1 theme expansion: themes that get a distinct environmental-geometry
 ## shell variant instead of the default tomb room (see _build_theme_variant).
@@ -360,6 +361,9 @@ static func _mat(col: Color, rough: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.roughness = rough
+	# VFX: world-triplanar detail + rim so the shell walls/floor read as
+	# textured masonry instead of flat painted planes.
+	GlowFx.decorate(m, 0.35, 0.15, 0.6)
 	_mat_cache[key] = m
 	return m
 

@@ -18,6 +18,7 @@ const THICK := 1.0
 const MOVER_SIZE := 3.0
 const DIRS: Array[Vector3] = [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]
 const InteriorShell = preload("res://InteriorShell.gd")
+const GlowFx = preload("res://fx/glow_fx.gd")
 
 ## W4 PERF: hard cap on concurrent ambient particles per chamber (dust +
 ## torch embers + sand + treasure sparkle). _make_fx clamps to
@@ -1888,6 +1889,9 @@ func _build_single_mesh(key: Vector2i, quads: Array) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.9
+	# VFX: world-triplanar stone/sand mottling + bump (no UVs needed on the
+	# voxel terrain mesh; triplanar maps from world position).
+	GlowFx.decorate(mat, 0.35, 0.0, 0.45)
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.name = "Chunk_%d_%d" % [key.x, key.y]
@@ -2563,6 +2567,10 @@ static func smat(col: Color, rough := 0.9, emis := false, emis_mult := 1.0, meta
 		m.emission_enabled = true
 		m.emission = col
 		m.emission_energy_multiplier = emis_mult
+	else:
+		# VFX: mottled surface detail + rim sheen so flat matte boxes read as
+		# stone / metal instead of solid colour cards.
+		GlowFx.decorate(m, 0.5, 0.15, 0.55)
 	_mat_cache[key] = m
 	return m
 
@@ -2823,6 +2831,8 @@ func _build_light() -> void:
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_energy = float(theme.get("ambient", 0.9 if theme["name"] == "TOMB" else 0.6))
+	# VFX: thin sun-lit haze so distant geometry reads with depth.
+	e.fog_sun_scatter = 0.10
 	e.fog_enabled = true
 	e.fog_light_color = theme["sky_horizon"]
 	e.fog_density = float(theme.get("fog", 0.005))

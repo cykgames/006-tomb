@@ -2,6 +2,8 @@ extends Node3D
 ## Root orchestrator: wires level/player/HUD/camera/audio, finish flow,
 ## star rating (clear / all coins / under par), progress, coin burst.
 
+const GlowFx = preload("res://fx/glow_fx.gd")
+
 var _coin_burst: CPUParticles3D
 var _finished_handled := false
 
@@ -41,16 +43,11 @@ func _build_coin_burst() -> void:
 	_coin_burst.initial_velocity_min = 2.0
 	_coin_burst.initial_velocity_max = 4.0
 	_coin_burst.gravity = Vector3(0, -4, 0)
-	_coin_burst.scale_amount_min = 0.06
-	_coin_burst.scale_amount_max = 0.12
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.1, 0.1, 0.1)
-	_coin_burst.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.85, 0.2)
-	mat.emission_enabled = true
-	mat.emission = Color(0.6, 0.45, 0.05)
-	_coin_burst.material_override = mat
+	_coin_burst.scale_amount_min = 0.18
+	_coin_burst.scale_amount_max = 0.34
+	# VFX: soft additive glow sparks instead of hard cubes.
+	_coin_burst.mesh = GlowFx.quad_mesh()
+	_coin_burst.material_override = GlowFx.particle3d_mat(Color(1.0, 0.82, 0.3))
 	add_child(_coin_burst)
 
 
@@ -103,6 +100,7 @@ func _on_fell() -> void:
 	cam.add_trauma(0.5)
 	cam.snap()
 	hud.flash_red()
+	VisualFx.flash(Color(1.0, 0.35, 0.3), 0.35, 5.0)
 	_vibrate(80)
 
 
@@ -120,6 +118,7 @@ func _on_relic_taken(pos: Vector3) -> void:
 	audio.play("coin")
 	_coin_burst.global_position = pos
 	_coin_burst.restart()
+	VisualFx.flash(Color(1.0, 0.85, 0.4), 0.22, 6.0)
 	_vibrate(30)
 
 

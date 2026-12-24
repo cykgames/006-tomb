@@ -54,6 +54,8 @@ var _mantle_t := 0.0
 @onready var level: Node3D = get_parent().get_node("LevelGen")
 @onready var hud: CanvasLayer = get_parent().get_node("HUD")
 
+const GlowFx = preload("res://fx/glow_fx.gd")
+
 var _visual: Node3D
 var _arm_l: Node3D
 var _arm_r: Node3D
@@ -88,6 +90,9 @@ func _box(size: Vector3, color: Color, pos: Vector3) -> MeshInstance3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = 0.85
+	# VFX: fine grain + rim sheen so the block figure reads as a character
+	# instead of flat colour cubes.
+	GlowFx.decorate(mat, 1.2, 0.0, 0.25)
 	mi.material_override = mat
 	return mi
 
@@ -104,6 +109,7 @@ func _build_visual() -> void:
 			_visual.add_child(inst)
 			_gltf_anim = _find_anim_player(inst)
 			_gltf_mode = true
+			_decorate_char(inst)
 			_visual.position = Vector3(0, -0.8, 0)
 			return
 	_visual.position = Vector3(0, -0.7, 0)
@@ -144,6 +150,22 @@ func _find_anim_player(n: Node) -> AnimationPlayer:
 		if r != null:
 			return r
 	return null
+
+
+## VFX: give every character surface the shared grain/bump detail + rim
+## lighting (materials are duplicated per surface, shared by the instance).
+func _decorate_char(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		if mi.mesh != null:
+			for i in range(mi.mesh.get_surface_count()):
+				var m = mi.mesh.surface_get_material(i)
+				if m is StandardMaterial3D:
+					var d := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+					GlowFx.decorate(d, 1.6, 0.0, 0.25)
+					mi.set_surface_override_material(i, d)
+	for c in n.get_children():
+		_decorate_char(c)
 
 
 func _build_dust() -> void:
