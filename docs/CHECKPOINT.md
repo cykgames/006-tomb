@@ -572,3 +572,43 @@ logic are untouched.
   JOYSTICK / MIGRATION / SHELL / W4_POLISH (unique meshes 1914 < 2500) /
   AUDIO_ASSETS + 4 static python tests; `Main.tscn` headless boot clean.
 - APK: exported `build/006-tomb.apk` (v0.2.0 / code 110).
+
+## VFX pass 2 -- realistic block hero + weathered tomb (2026-12-24)
+
+Pass 1 shot `build/vfx_a_0.png` was a saturated yellow checker floor with a
+white cube hero. This pass keeps the voxel/block style but makes it read as
+weathered stone + a gear-laden explorer, within the existing mobile budgets.
+
+**Player.gd** -- block adventurer is now the DEFAULT hero (the Kenney glTF at
+`assets/character.glb` stays as an opt-in fallback, run with `++gltf_char=1`;
+the gltf path, limb pivots `_leg_l/_leg_r/_arm_l/_arm_r` and gltf animation
+handling are untouched). New muted explorer palette (dark olive jacket, leather
+backpack + straps, belt + buckle, gloves, charcoal trousers, side-swept hair,
+eyes + brows), materials via `GlowFx.lit_mat` (rough 0.85, rim 0.3) cached per
+colour, and a `GlowFx.blob_shadow_3d` contact shadow at the feet.
+
+**LevelGen.gd** -- terrain tops/sides desaturate + darken the raw theme colour
+and add deterministic per-voxel jitter (weathered stone/sand, no more neon
+checker); chunk material gets stronger triplanar detail + rim; hazard edge
+stripes muted from neon yellow to ochre; new `_build_pad_dressing()` adds AO
+fade strips at wall/floor seams, cracked-tile + moss accents on the pit floor
+and faded banner strips on the walls (all batched MultiMesh, no lights,
+no particles, no collision/nav change).
+
+**InteriorShell.gd** -- `_ao_seams()` adds ground-contact AO fade strips at
+the wall/floor seams + a dark base trim band for every theme (batched, cached
+materials; identical across themes so SCENE_VARIETY fingerprints stay
+distinct).
+
+**fx/glow_fx.gd** -- fixed `DEPTH_DRAW_NEVER` -> `DEPTH_DRAW_DISABLED` (the
+former does not exist in Godot 4.x and broke compilation of every dependent
+script).
+
+**Verification** -- full battery green: ROUTES / MULTIGOAL / SCALE / W4COUNT /
+W5COUNT / THEMES / LEVEL_SELECT / MUSIC_MAP / JOYSTICK / MIGRATION / SHELL /
+W4_POLISH (unique meshes 1914 < 2500) / AUDIO_ASSETS + 4 static python tests;
+`Main.tscn` headless boot clean. Fresh shots `build/vfx2_0.png` (TOMB) and
+`build/vfx2_4.png` (FROST) reviewed with the image reader: floor reads as
+weathered stone with subtle voxel variation, hero reads as a gear-laden block
+explorer with contact shadow; no z-fighting / floating geometry / black
+artifacts.

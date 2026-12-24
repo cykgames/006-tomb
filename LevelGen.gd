@@ -538,6 +538,7 @@ func _ready() -> void:
 	_build_chunk_meshes()
 	_build_decorations()
 	_build_theme_props()
+	_build_pad_dressing()
 	kill_y = _min_top - 12.0
 	_build_interior_shell()
 	_build_background()
@@ -778,11 +779,13 @@ func _edge_stripes(center: Vector3, dir: Vector3, right: Vector3, w: float) -> v
 			absf(right.x) * seg + absf(dir.x) * 0.6, 0.08,
 			absf(right.z) * seg + absf(dir.z) * 0.6)
 		if i % 2 == 0:
+			# VFX2: muted ochre warning stripe (was neon yellow) -- still the
+			# highest-contrast edge cue, but it no longer blows out the frame.
 			_batch_add(_shell_root, "box", center + right * off, size,
-					Color(1.0, 0.85, 0.1), 0.6, true)
+					Color(0.82, 0.62, 0.16), 0.6, true)
 		else:
 			_batch_add(_shell_root, "box", center + right * off, size,
-					Color(0.06, 0.06, 0.06), 0.9)
+					Color(0.09, 0.08, 0.07), 0.9)
 
 
 func _pad(w: float, l: float, dy: float, kind: String) -> void:
@@ -1889,9 +1892,10 @@ func _build_single_mesh(key: Vector2i, quads: Array) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.9
-	# VFX: world-triplanar stone/sand mottling + bump (no UVs needed on the
-	# voxel terrain mesh; triplanar maps from world position).
-	GlowFx.decorate(mat, 0.35, 0.0, 0.45)
+	# VFX2: world-triplanar stone/sand mottling + bump + faint rim so the
+	# voxel terrain reads as weathered rock (no UVs needed; triplanar maps
+	# from world position).
+	GlowFx.decorate(mat, 0.45, 0.12, 0.5)
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.name = "Chunk_%d_%d" % [key.x, key.y]
@@ -1899,8 +1903,23 @@ func _build_single_mesh(key: Vector2i, quads: Array) -> void:
 	add_child(mi)
 
 
+## VFX2: per-voxel colour jitter so large pad tops stop reading as one flat
+## saturated slab. Deterministic (hash of world position) -- no RNG state.
+static func _voxel_tint(x: float, z: float) -> float:
+	var h := int(floor(x * 2.0)) * 73856093 ^ int(floor(z * 2.0)) * 19349663
+	h = (h >> 8) ^ h
+	return float(h % 100) / 100.0
+
+
 func _emit_top(verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, x0: float, z0: float, gold: bool, y: float) -> void:
 	var c: Color = Color(1.0, 0.8, 0.2) if gold else theme["grass"]
+	if not gold:
+		# VFX2: desaturate + darken the raw theme colour, then jitter per
+		# voxel -- weathered stone/sand instead of neon checker.
+		c = c.darkened(0.18)
+		c = Color(c.r * 0.82 + 0.09, c.g * 0.82 + 0.085, c.b * 0.82 + 0.08)
+		var t := _voxel_tint(x0, z0)
+		c = c.darkened(0.04 + 0.10 * t)
 	var a := Vector3(x0, y, z0)
 	var b := Vector3(x0 + VOXEL, y, z0)
 	var cc := Vector3(x0 + VOXEL, y, z0 + VOXEL)
@@ -1914,6 +1933,10 @@ func _emit_top(verts: PackedVector3Array, normals: PackedVector3Array, colors: P
 
 func _emit_sides(verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, mn: Vector3, sz: Vector3, gold: bool) -> void:
 	var c: Color = Color(1.0, 0.8, 0.2) if gold else theme["dirt"]
+	if not gold:
+		# VFX2: same weathering treatment as the tops (darker strata sides).
+		c = c.darkened(0.22)
+		c = Color(c.r * 0.82 + 0.09, c.g * 0.82 + 0.085, c.b * 0.82 + 0.08)
 	var y0 := mn.y
 	var y1 := mn.y + sz.y
 	var x0 := mn.x
@@ -2775,11 +2798,72 @@ func _spire(x: float, y: float, z: float, rng: RandomNumberGenerator) -> void:
 
 
 ## Distant desaturated backdrop so the chamber does not visibly end at the course.
+## VFX2: cheap pad-edge dressing -- AO fade strips where pads meet the walls
+## (ground-contact darkening) and a few cracked-tile / moss accents on the
+## pit floor. Purely visual: batched into ShellDressing MultiMesh (shared
+## box mesh + cached materials), no collision, no nav impact, no lights.
+func _build_pad_dressing() -> void:
+	if _shell_root == null or nav.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7100 + Game.level_index
+	var accent: Color = theme.get("accent", Color(1.0, 0.72, 0.32))
+	# AO fade strips: dark soft-edged quads hugging the pit-floor/wall seams
+	# (x = +/-8.6, just inside the +/-9.5 shell walls) and the end walls.
+	var ao := Color(0.0, 0.0, 0.0, 0.30)
+	var z_min := 0.0
+	var z_max := 0.0
+	for n in nav:
+		var p: Vector3 = n["pos"]
+		z_min = minf(z_min, p.z)
+		z_max = maxf(z_max, p.z)
+	var floor_y := _min_top - 13.5
+	var mid_z := (z_max + z_min) / 2.0
+	var len_z := z_max - z_min + 24.0
+	_batch_add(_shell_root, "box", Vector3(-8.6, floor_y + 0.06, mid_z),
+			Vector3(1.6, 0.05, len_z), ao, 1.0)
+	_batch_add(_shell_root, "box", Vector3(8.6, floor_y + 0.06, mid_z),
+			Vector3(1.6, 0.05, len_z), ao, 1.0)
+	_batch_add(_shell_root, "box", Vector3(0, floor_y + 0.06, z_min - 11.2),
+			Vector3(18.0, 0.05, 1.6), ao, 1.0)
+	_batch_add(_shell_root, "box", Vector3(0, floor_y + 0.06, z_max + 11.2),
+			Vector3(18.0, 0.05, 1.6), ao, 1.0)
+	# Cracked tiles + moss patches scattered on the pit floor (strided so the
+	# count stays small on the long W9 courses).
+	var step := maxi(6, int(ceil(float(nav.size()) / 24.0)))
+	var moss := Color(0.24, 0.32, 0.16)
+	var crack: Color = theme["dirt"].darkened(0.45)
+	for i in range(nav.size()):
+		if i % step != 0:
+			continue
+		var p2: Vector3 = nav[i]["pos"]
+		var side := 1.0 if i % (2 * step) == 0 else -1.0
+		var px := side * rng.randf_range(5.5, 8.0)
+		var pz := p2.z + rng.randf_range(-2.5, 2.5)
+		if rng.randf() < 0.45:
+			_batch_add(_shell_root, "box", Vector3(px, floor_y + 0.05, pz),
+					Vector3(rng.randf_range(0.8, 1.6), 0.04,
+					rng.randf_range(0.8, 1.6)), moss, 1.0)
+		else:
+			_batch_add(_shell_root, "box", Vector3(px, floor_y + 0.05, pz),
+					Vector3(rng.randf_range(1.2, 2.4), 0.04, 0.12), crack, 1.0)
+	# Faded banner strips high on the side walls (accent-tinted cloth).
+	var banner := accent.darkened(0.55)
+	for i in range(nav.size()):
+		if i % (step * 3) != 0:
+			continue
+		var p3: Vector3 = nav[i]["pos"]
+		for sx in [-9.3, 9.3]:
+			_batch_add(_shell_root, "box",
+					Vector3(sx, _min_top + 6.5, p3.z),
+					Vector3(0.1, 3.2, 1.1), banner, 0.95)
+
+
 func _build_background() -> void:
-	if not _shell_stats.is_empty():
-		return  # Indoor shell: outdoor backdrop rocks would sit outside the walls.
 	if String(theme["name"]) == "TOMB":
 		return  # Sealed chamber: backdrop boxes would sit outside the shell (invisible waste).
+	if not _shell_stats.is_empty():
+		return  # Indoor shell: outdoor backdrop rocks would sit outside the walls.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 950 + Game.level_index
 	if nav.is_empty():

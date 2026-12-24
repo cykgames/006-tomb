@@ -575,6 +575,12 @@ static func _build_theme_variant(root: Node3D, stats: Dictionary,
 		_:
 			lights = _variant_tomb(root, body, stats, rng, env)
 
+	# VFX2: ground-contact AO fade strips at the wall/floor seams + a dark
+	# base trim band, so the room corners read grounded instead of floating.
+	# Batched (shared box mesh + cached materials); identical for every theme
+	# so the SCENE_VARIETY geometry fingerprints stay pairwise-distinct.
+	_ao_seams(root, env)
+
 	# --- themed GLB dressing (per-theme manifest; >=4 distinct kinds) ---
 	stats["props"] = _place_props(root, stats, rng, theme, spawn, goal,
 		min_top, floor_y, ceil_y, rx0, rx1, rz0, rz1, mid_x, mid_z,
@@ -661,6 +667,26 @@ static func _manifest_for(theme_name: String) -> Array:
 ## Add a visible emissive accent element on the route edges; visual-only.
 static func _edge_glow(root: Node3D, pos: Vector3, size: Vector3, color: Color) -> void:
 	_box(root, pos, size, _emissive(color))
+
+
+## VFX2: dark AO fade strips hugging the wall/floor seams + a base trim band
+## at the foot of the long walls. Visual only, batched into ShellBatch.
+static func _ao_seams(root: Node3D, env: Dictionary) -> void:
+	var ao := _mat(Color(0.02, 0.02, 0.02), 1.0)
+	var trim := _mat(env["stone"].darkened(0.5), 1.0)
+	var fy: float = env["floor_y"]
+	_box(root, Vector3(env["rx0"] + 0.6, fy + 0.06, env["mid_z"]),
+		Vector3(1.4, 0.05, env["room_d"]), ao)
+	_box(root, Vector3(env["rx1"] - 0.6, fy + 0.06, env["mid_z"]),
+		Vector3(1.4, 0.05, env["room_d"]), ao)
+	_box(root, Vector3(env["mid_x"], fy + 0.06, env["rz0"] + 0.6),
+		Vector3(env["room_w"], 0.05, 1.4), ao)
+	_box(root, Vector3(env["mid_x"], fy + 0.06, env["rz1"] - 0.6),
+		Vector3(env["room_w"], 0.05, 1.4), ao)
+	_box(root, Vector3(env["rx0"] + 0.18, fy + 0.55, env["mid_z"]),
+		Vector3(0.35, 1.1, env["room_d"]), trim)
+	_box(root, Vector3(env["rx1"] - 0.18, fy + 0.55, env["mid_z"]),
+		Vector3(0.35, 1.1, env["room_d"]), trim)
 
 
 ## TOMB: classic Egyptian hall -- rectangular enclosure, tight 4.5m

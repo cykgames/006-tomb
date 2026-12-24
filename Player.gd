@@ -3,7 +3,8 @@ extends CharacterBody3D
 ## x AND y consumed), double jump, coyote time + jump buffer, ice sliding,
 ## bounce pads, checkpoint respawn (grounded proximity only -- W7 lesson).
 ## Block character + procedural run/jump animation + squash&stretch in code;
-## optional glTF character at res://assets/character.glb replaces the boxes.
+## the Kenney glTF character at res://assets/character.glb stays as an opt-in
+## fallback (run with ++gltf_char=1).
 ## Headless: waypoint-following bot (level.nav) for regression runs.
 
 const SPEED := 6.0
@@ -81,19 +82,28 @@ func _ready() -> void:
 	_visual.rotation.y = _facing
 
 
+## VFX2: character materials are cached by colour (one instance per colour,
+## shared by every box of the figure) -- matte cloth/skin with fine grain +
+## rim so the block character reads as a person, not flat colour cubes.
+static var _char_mat_cache := {}
+
+
+static func _char_mat(col: Color) -> StandardMaterial3D:
+	var k := str(col)
+	if _char_mat_cache.has(k):
+		return _char_mat_cache[k]
+	var m := GlowFx.lit_mat(col, 0.85, 0.3, 1.4, 0.3)
+	_char_mat_cache[k] = m
+	return m
+
+
 func _box(size: Vector3, color: Color, pos: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size
 	mi.mesh = bm
 	mi.position = pos
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.85
-	# VFX: fine grain + rim sheen so the block figure reads as a character
-	# instead of flat colour cubes.
-	GlowFx.decorate(mat, 1.2, 0.0, 0.25)
-	mi.material_override = mat
+	mi.material_override = _char_mat(color)
 	return mi
 
 
@@ -101,7 +111,9 @@ func _build_visual() -> void:
 	_visual = Node3D.new()
 	_visual.name = "Visual"
 	add_child(_visual)
-	if ResourceLoader.exists("res://assets/character.glb"):
+	# VFX2: the block adventurer below is the default hero. The Kenney glTF
+	# character stays as an opt-in fallback path (run with ++gltf_char=1).
+	if _dbg_flag("gltf_char") and ResourceLoader.exists("res://assets/character.glb"):
 		var scene: PackedScene = load("res://assets/character.glb")
 		if scene != null:
 			var inst := scene.instantiate()
@@ -113,11 +125,21 @@ func _build_visual() -> void:
 			_visual.position = Vector3(0, -0.8, 0)
 			return
 	_visual.position = Vector3(0, -0.7, 0)
-	var skin := Color(0.90, 0.72, 0.50)
-	var shirt := Color(0.25, 0.50, 0.85)
-	var pants := Color(0.20, 0.22, 0.40)
-	var hair := Color(0.35, 0.24, 0.14)
-	var shoe := Color(0.15, 0.15, 0.18)
+	# VFX2: richer block adventurer -- muted explorer palette (jacket /
+	# backpack / belt / gloves / face) instead of the old flat blue shirt.
+	# Colours are pre-darkened: the warm torch-lit shell brightens everything.
+	var skin := Color(0.62, 0.45, 0.32)
+	var jacket := Color(0.17, 0.21, 0.14)      # dark olive field jacket
+	var jacket_dark := Color(0.12, 0.15, 0.10)
+	var pants := Color(0.13, 0.12, 0.15)       # charcoal trousers
+	var hair := Color(0.13, 0.085, 0.05)
+	var shoe := Color(0.08, 0.07, 0.06)
+	var pack := Color(0.26, 0.17, 0.10)        # leather backpack
+	var strap := Color(0.11, 0.08, 0.055)
+	var glove := Color(0.17, 0.12, 0.08)
+	var belt := Color(0.09, 0.07, 0.05)
+	var buckle := Color(0.55, 0.44, 0.20)
+	var eye := Color(0.06, 0.06, 0.09)
 	# Legs (pivot at hip y=0.5)
 	_leg_l = Node3D.new(); _leg_l.position = Vector3(-0.14, 0.5, 0); _visual.add_child(_leg_l)
 	_leg_l.add_child(_box(Vector3(0.22, 0.5, 0.24), pants, Vector3(0, -0.25, 0)))
@@ -125,21 +147,36 @@ func _build_visual() -> void:
 	_leg_r = Node3D.new(); _leg_r.position = Vector3(0.14, 0.5, 0); _visual.add_child(_leg_r)
 	_leg_r.add_child(_box(Vector3(0.22, 0.5, 0.24), pants, Vector3(0, -0.25, 0)))
 	_leg_r.add_child(_box(Vector3(0.24, 0.12, 0.30), shoe, Vector3(0, -0.46, -0.03)))
-	# Torso
-	_visual.add_child(_box(Vector3(0.56, 0.60, 0.32), shirt, Vector3(0, 0.80, 0)))
-	# Arms (pivot at shoulder y=1.05)
+	# Torso: jacket + belt + collar + backpack (faces -Z)
+	_visual.add_child(_box(Vector3(0.56, 0.60, 0.32), jacket, Vector3(0, 0.80, 0)))
+	_visual.add_child(_box(Vector3(0.58, 0.09, 0.34), belt, Vector3(0, 0.545, 0)))
+	_visual.add_child(_box(Vector3(0.10, 0.07, 0.03), buckle, Vector3(0, 0.545, -0.175)))
+	_visual.add_child(_box(Vector3(0.58, 0.09, 0.34), jacket_dark, Vector3(0, 1.075, 0)))
+	_visual.add_child(_box(Vector3(0.40, 0.44, 0.16), pack, Vector3(0, 0.84, 0.23)))
+	_visual.add_child(_box(Vector3(0.40, 0.10, 0.17), strap, Vector3(0, 0.98, 0.23)))
+	_visual.add_child(_box(Vector3(0.07, 0.50, 0.03), strap, Vector3(-0.17, 0.86, -0.165)))
+	_visual.add_child(_box(Vector3(0.07, 0.50, 0.03), strap, Vector3(0.17, 0.86, -0.165)))
+	# Arms (pivot at shoulder y=1.05): sleeve + glove hand
 	_arm_l = Node3D.new(); _arm_l.position = Vector3(-0.37, 1.05, 0); _visual.add_child(_arm_l)
-	_arm_l.add_child(_box(Vector3(0.18, 0.50, 0.20), shirt, Vector3(0, -0.25, 0)))
-	_arm_l.add_child(_box(Vector3(0.18, 0.12, 0.20), skin, Vector3(0, -0.52, 0)))
+	_arm_l.add_child(_box(Vector3(0.18, 0.50, 0.20), jacket, Vector3(0, -0.25, 0)))
+	_arm_l.add_child(_box(Vector3(0.18, 0.12, 0.20), glove, Vector3(0, -0.52, 0)))
 	_arm_r = Node3D.new(); _arm_r.position = Vector3(0.37, 1.05, 0); _visual.add_child(_arm_r)
-	_arm_r.add_child(_box(Vector3(0.18, 0.50, 0.20), shirt, Vector3(0, -0.25, 0)))
-	_arm_r.add_child(_box(Vector3(0.18, 0.12, 0.20), skin, Vector3(0, -0.52, 0)))
+	_arm_r.add_child(_box(Vector3(0.18, 0.50, 0.20), jacket, Vector3(0, -0.25, 0)))
+	_arm_r.add_child(_box(Vector3(0.18, 0.12, 0.20), glove, Vector3(0, -0.52, 0)))
 	# Head + hair + face (faces -Z)
 	_visual.add_child(_box(Vector3(0.46, 0.46, 0.46), skin, Vector3(0, 1.33, 0)))
 	_visual.add_child(_box(Vector3(0.48, 0.14, 0.48), hair, Vector3(0, 1.52, 0)))
 	_visual.add_child(_box(Vector3(0.48, 0.10, 0.10), hair, Vector3(0, 1.44, 0.20)))
-	_visual.add_child(_box(Vector3(0.09, 0.09, 0.02), Color(0.12, 0.12, 0.2), Vector3(-0.10, 1.36, -0.235)))
-	_visual.add_child(_box(Vector3(0.09, 0.09, 0.02), Color(0.12, 0.12, 0.2), Vector3(0.10, 1.36, -0.235)))
+	_visual.add_child(_box(Vector3(0.06, 0.30, 0.48), hair, Vector3(-0.235, 1.36, 0)))
+	_visual.add_child(_box(Vector3(0.06, 0.30, 0.48), hair, Vector3(0.235, 1.36, 0)))
+	_visual.add_child(_box(Vector3(0.09, 0.09, 0.02), eye, Vector3(-0.10, 1.36, -0.235)))
+	_visual.add_child(_box(Vector3(0.09, 0.09, 0.02), eye, Vector3(0.10, 1.36, -0.235)))
+	_visual.add_child(_box(Vector3(0.11, 0.035, 0.02), hair, Vector3(-0.10, 1.445, -0.235)))
+	_visual.add_child(_box(Vector3(0.11, 0.035, 0.02), hair, Vector3(0.10, 1.445, -0.235)))
+	# Soft contact shadow at the feet (grounding cue; shared cached mesh/mat).
+	var blob := GlowFx.blob_shadow_3d(1.15, 0.4)
+	blob.position = Vector3(0, -0.68, 0)
+	_visual.add_child(blob)
 
 
 func _find_anim_player(n: Node) -> AnimationPlayer:
