@@ -31,14 +31,15 @@ const CHASE_LOOK_H := 0.9    # aim at chest/head height
 # Clock angles clockwise from 12 o'clock; the player faces -Z (12 o'clock).
 const CHASE_CLOCK_DEG := [180.0, 150.0, 210.0]  # modes 1,2,3 = 6,5,7
 
-## Manual orbit drag (user request 2026-12-12, quadrant revision 2026-12-14):
-## a finger anywhere OUTSIDE the bottom-left joystick quadrant orbits the
-## camera around the player. Horizontal drag = yaw (the camera turns exactly
-## as far as the finger drags), vertical drag = pitch. Angles persist after
-## release -- no auto-recenter. cycle_view() resets them (a preset view
-## overriding manual angles is expected). HUD routes touches here; joystick-
-## quadrant presses never reach the orbit (HUD grabs the stick first), and
-## the first finger landing outside the quadrant owns the orbit.
+## Manual orbit drag (user request 2026-12-12, quadrant revision 2026-12-14,
+## circle revision 2026-12-25): a finger anywhere OUTSIDE the joystick's
+## 1.5x-disc-radius grab circle orbits the camera around the player.
+## Horizontal drag = yaw (the camera turns exactly as far as the finger
+## drags), vertical drag = pitch. Angles persist after release -- no
+## auto-recenter. cycle_view() resets them (a preset view overriding manual
+## angles is expected). HUD routes touches here; presses inside the grab
+## circle never reach the orbit (HUD grabs the stick first), and the first
+## finger landing outside the circle owns the orbit.
 const ORBIT_YAW_SENS := 0.28     # deg of yaw per px of horizontal drag
 const ORBIT_PITCH_SENS := 0.20   # deg of pitch per px of vertical drag
 const ORBIT_PITCH_MIN := 10.0    # final pitch floor: never dip under the ground
@@ -53,11 +54,10 @@ func orbit_touch_index() -> int:
 
 
 ## True if a press at screen point p may start an orbit: anywhere except the
-## bottom-left joystick quadrant (the stick owns 1/4 of the screen), and no
-## finger already owns the orbit (first finger wins).
-func orbit_can_start(p: Vector2, viewport_w: float, viewport_h: float) -> bool:
-	var in_joy_quadrant := p.x < viewport_w * 0.5 and p.y > viewport_h * 0.5
-	return _orbit_touch == -1 and not in_joy_quadrant
+## joystick grab circle (center + 1.5x disc radius, passed in screen coords
+## by HUD), and no finger already owns the orbit (first finger wins).
+func orbit_can_start(p: Vector2, joy_center: Vector2, grab_radius: float) -> bool:
+	return _orbit_touch == -1 and p.distance_to(joy_center) > grab_radius
 
 
 func orbit_press(index: int) -> void:

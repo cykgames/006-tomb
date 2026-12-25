@@ -2,9 +2,9 @@
 """Static tests for the camera orbit-drag feature (user request 2026-12-12,
 quadrant revision 2026-12-14).
 
-Parses CameraRig.gd + HUD.gd + Joystick.gd and asserts the quadrant design:
-the joystick owns the bottom-left 1/4 of the screen (proportional, not a
-fixed pixel rect); every other screen region can start a camera orbit drag;
+Parses CameraRig.gd + HUD.gd + Joystick.gd and asserts the circle design
+(2026-12-25): the joystick owns only its 1.5x disc-radius grab circle; every
+point outside that circle can start a camera orbit drag;
 drag handling exists, pitch is clamped, the view-cycle button path is
 preserved, and angles persist after release.
 
@@ -70,15 +70,20 @@ def main() -> int:
     proc = func_body(rig, "_process")
     check("rig.no_auto_recenter", "orbit_yaw" not in proc and "orbit_pitch" not in proc)
 
-    # --- quadrant gate (2026-12-14): joystick owns the bottom-left 1/4 of
-    # the screen; every other region may start an orbit; first finger wins ---
+    # --- circle gate (2026-12-25): joystick owns only its 1.5x disc-radius
+    # grab circle; every point outside that circle may start an orbit;
+    # first finger wins ---
     ocs = func_body(rig, "orbit_can_start")
-    check("rig.quadrant_gate",
-          "viewport_w * 0.5" in ocs and "viewport_h * 0.5" in ocs
-          and "not in_joy_quadrant" in ocs,
-          "orbit_can_start must exclude the bottom-left joystick quadrant")
-    check("rig.orbit_takes_viewport_h", "viewport_h: float" in rig)
+    check("rig.circle_gate",
+          "distance_to(joy_center) > grab_radius" in ocs,
+          "orbit_can_start must exclude only the joystick grab circle")
+    check("rig.orbit_takes_circle", "joy_center: Vector2" in rig and "grab_radius: float" in rig)
     check("rig.first_finger_wins", "_orbit_touch == -1" in ocs)
+    # joystick grab itself is circle-only (no quadrant zone)
+    check("joy.circle_only_grab",
+          "func can_activate" in joy and "distance_to(_center) <= GRAB_RADIUS" in joy
+          and "zone.has_point" not in joy,
+          "can_activate must be the 1.5x disc-radius circle only")
 
     # --- R1 fixes: true 3D radius in _apply_orbit (D1) ---
     check("rig.apply_orbit_true_radius",
@@ -103,8 +108,8 @@ def main() -> int:
     check("hud.orbit_press_routed", "orbit_press(" in ui)
     check("hud.orbit_drag_routed", "orbit_drag(drag.relative.x, drag.relative.y)" in ui)
     check("hud.orbit_release_routed", "orbit_release()" in ui)
-    check("hud.orbit_passes_viewport_h", "orbit_can_start(touch.position, vps.x, vps.y)" in ui,
-          "HUD must pass both viewport dimensions to orbit_can_start")
+    check("hud.orbit_passes_circle", "orbit_can_start(touch.position, joy_global, Joystick.GRAB_RADIUS)" in ui,
+          "HUD must pass the joystick grab circle (global center + GRAB_RADIUS) to orbit_can_start")
     # joystick-first: can_activate/press_at appear before orbit routing
     check("hud.joystick_first",
           ui.find("_joy.can_activate(") != -1 and ui.find("orbit_can_start(") != -1

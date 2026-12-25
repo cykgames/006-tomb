@@ -37,11 +37,14 @@ func _ready() -> void:
 	add_child(_joy)
 	_expect(_joy.mouse_filter == Control.MOUSE_FILTER_IGNORE, "disc is IGNORE (HUD routes touch)")
 
-	# can_activate: generous zone OR 1.5x radius around the disc.
-	_expect(_joy.can_activate(Vector2(100, 100)), "activate inside zone")
-	_expect(_joy.can_activate(Vector2(590, 470)), "activate zone corner")
-	_expect(_joy.can_activate(Vector2(260, 490)), "activate within 1.5R below disc (outside zone)")
-	_expect(not _joy.can_activate(Vector2(260, 520)), "no activate beyond 1.5R outside zone")
+	# can_activate: ONLY the 1.5x disc-radius circle (247.5px) around the
+	# disc -- no quadrant zone. (100,100) is 219px from center: inside.
+	_expect(_joy.can_activate(Vector2(100, 100)), "activate within 1.5R (219px)")
+	_expect(not _joy.can_activate(Vector2(590, 470)), "no activate: quadrant corner 396px > 1.5R")
+	_expect(_joy.can_activate(Vector2(260, 490)), "activate within 1.5R below disc (240px)")
+	_expect(not _joy.can_activate(Vector2(260, 520)), "no activate beyond 1.5R (270px)")
+	_expect(_joy.can_activate(Vector2(260 + Joystick.GRAB_RADIUS, 250)), "activate at exactly 1.5R")
+	_expect(not _joy.can_activate(Vector2(260 + Joystick.GRAB_RADIUS + 1.0, 250)), "no activate 1px past 1.5R")
 
 	# press at home: disc stays at home, zero output (no teleport).
 	_joy.press_at(Vector2(260, 250), 0)

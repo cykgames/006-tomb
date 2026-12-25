@@ -531,11 +531,12 @@ func _process(delta: float) -> void:
 
 ## Joystick touch routing (parkour-proven): disc is MOUSE_FILTER_IGNORE, the
 ## finger is tracked ANYWHERE on screen; JumpButton is real GUI so it never
-## reaches here. Presses outside the joystick quadrant start a camera orbit
-## drag (CameraRig.orbit_*); the first finger outside the quadrant owns it,
-## and the quadrant is excluded because the stick grabs first (user request
-## 2026-12-12, quadrant revision 2026-12-14). emulate_touch_from_mouse makes
-## this work on desktop.
+## reaches here. Presses outside the joystick grab circle (1.5x disc radius)
+## start a camera orbit drag (CameraRig.orbit_*); the first finger outside
+## the circle owns it, and the circle is excluded because the stick grabs
+## first (user request 2026-12-12, quadrant revision 2026-12-14, circle
+## revision 2026-12-25). emulate_touch_from_mouse makes this work on
+## desktop.
 func _unhandled_input(event: InputEvent) -> void:
 	if paused or finished:
 		return
@@ -547,8 +548,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_joy.press_at(lp, touch.index)
 			else:
 				var cam := _cam_rig()
-				var vps := get_viewport().get_visible_rect().size
-				if cam != null and cam.orbit_can_start(touch.position, vps.x, vps.y):
+				var joy_global := _joy.get_global_transform_with_canvas() * _joy.center()
+				if cam != null and cam.orbit_can_start(touch.position, joy_global, Joystick.GRAB_RADIUS):
 					cam.orbit_press(touch.index)
 		elif touch.index == _joy.touch_index():
 			_joy.release_touch()

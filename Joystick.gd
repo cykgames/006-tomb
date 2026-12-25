@@ -2,9 +2,9 @@ class_name Joystick
 extends Control
 ## Anchored virtual joystick disc. HUD drives it from _unhandled_input so the
 ## finger is tracked ANYWHERE on screen and never lost when it leaves the zone.
-## Touch in the bottom-left quadrant -- 1/4 of the screen at any resolution
-## (or within GRAB_RADIUS of the disc) -- grabs it; drag to steer, release to
-## spring back home.
+## Touch within GRAB_RADIUS (1.5x the disc radius) of the disc grabs it;
+## drag to steer, release to spring back home. Presses outside that circle
+## (even in the bottom-left quadrant) go to camera orbit instead.
 ## The disc STAYS near home_center -- it does NOT chase the finger. While the
 ## finger is within knob reach the knob tracks it 1:1; beyond reach the knob
 ## pins at the rim pointing at the finger (full magnitude, so steering still
@@ -92,11 +92,12 @@ func center() -> Vector2:
 	return _center
 
 
-## True if a press at local point p should grab the stick: inside the
-## bottom-left zone, or within the 1.5x effective radius of the disc.
+## True if a press at local point p should grab the stick: only within the
+## 1.5x effective radius of the disc (user request: effective range = disc
+## radius x 1.5, nothing more -- the old bottom-left quadrant zone made the
+## grab area far larger than the disc and starved camera orbit).
 func can_activate(p: Vector2) -> bool:
-	var zone := Rect2(Vector2.ZERO, size)
-	return zone.has_point(p) or p.distance_to(_center) <= GRAB_RADIUS
+	return p.distance_to(_center) <= GRAB_RADIUS
 
 
 func press_at(p: Vector2, index: int) -> void:
