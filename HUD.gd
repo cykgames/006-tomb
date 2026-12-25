@@ -8,6 +8,12 @@ signal run_started
 var time := 0.0
 var falls := 0
 var coins := 0
+## W12 entertainment: coin streak (coins within STREAK_WINDOW seconds)
+## and enemy KO count. Display-only: stars / saves are unchanged.
+const STREAK_WINDOW := 4.0
+var streak := 0
+var kills := 0
+var _streak_t := 0.0
 var running := false
 var started := false
 var finished := false
@@ -21,6 +27,8 @@ var _time_label: Label
 var _coin_label: Label
 var _relic_label: Label
 var _fall_label: Label
+var _ko_label: Label
+var _streak_label: Label
 var _msg_label: Label
 var _star_label: Label
 var _best_label: Label
@@ -172,11 +180,13 @@ func _build_ui() -> void:
 	_relic_label = _mk_label("RELIC 0/3", 30)
 	_relic_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
 	_fall_label = _mk_label("FALLS 0", 30)
+	_ko_label = _mk_label("KO 0", 30)
 	bar.add_child(_level_label)
 	bar.add_child(_time_label)
 	bar.add_child(_coin_label)
 	bar.add_child(_relic_label)
 	bar.add_child(_fall_label)
+	bar.add_child(_ko_label)
 	# Pause: visible chip stays small, but the real touch target is an
 	# invisible 166x166 button in the top-right corner (>=120 device px at
 	# the 0.84375 portrait scale = ~50dp). Backported from 001-parkour HUD;
@@ -332,6 +342,15 @@ func _build_ui() -> void:
 	_progress.offset_top = 64.0
 	_progress.offset_bottom = 70.0
 	add_child(_progress)
+
+	# W12: coin-streak readout under the progress bar (hidden below x2).
+	_streak_label = _mk_label("", 30)
+	_streak_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_streak_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
+	_centered(_streak_label, 76, 112)
+	_streak_label.visible = false
+	_streak_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_streak_label)
 
 	# Jump key: same footprint as the joystick disc, 1.5x effective radius.
 	_jump_button = JumpButton.new()
@@ -498,6 +517,13 @@ func _process(delta: float) -> void:
 					if n != _coin_total:
 						_coin_total = n
 						_coin_label.text = "COIN %d/%d" % [coins, maxi(_coin_total, coins)]
+	# W12: coin streak decays after STREAK_WINDOW without a coin.
+	if _streak_t > 0.0:
+		_streak_t -= delta
+		if _streak_t <= 0.0 and streak > 0:
+			streak = 0
+			if _streak_label != null:
+				_streak_label.visible = false
 	_tick += 1
 	if DisplayServer.get_name() == "headless" and _tick % 600 == 0:
 		print("HUDREPORT level=", Game.level_index, " time=", snappedf(time, 0.1), " falls=", falls, " coins=", coins, " relics=", Game.relic_count(), " pos=", player.position)
@@ -549,11 +575,30 @@ func get_time() -> float:
 func add_fall() -> void:
 	falls += 1
 	_fall_label.text = "FALLS %d" % falls
+	# Falling breaks the coin streak.
+	streak = 0
+	_streak_t = 0.0
+	if _streak_label != null:
+		_streak_label.visible = false
 
 
 func add_coin() -> void:
 	coins += 1
 	_coin_label.text = "COIN %d/%d" % [coins, maxi(_coin_total, coins)]
+	# W12: streak = coins chained within STREAK_WINDOW seconds.
+	streak += 1
+	_streak_t = STREAK_WINDOW
+	if _streak_label != null and streak >= 2:
+		_streak_label.text = "STREAK x%d" % streak
+		_streak_label.visible = true
+	if streak >= 5 and streak % 5 == 0:
+		toast("STREAK x%d!" % streak)
+
+
+func add_kill() -> void:
+	kills += 1
+	if _ko_label != null:
+		_ko_label.text = "KO %d" % kills
 
 
 func add_relic() -> void:

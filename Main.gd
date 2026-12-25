@@ -6,6 +6,7 @@ const GlowFx = preload("res://fx/glow_fx.gd")
 
 var _coin_burst: CPUParticles3D
 var _finished_handled := false
+var _prev_enemy_count := -1
 
 @onready var level: Node3D = $LevelGen
 @onready var player: CharacterBody3D = $Player
@@ -52,6 +53,14 @@ func _build_coin_burst() -> void:
 
 
 func _process(_delta: float) -> void:
+	# W12: enemy deaths erase from level.enemies (Enemies._die); poll the
+	# shrink to feed the HUD KO counter (no signal plumbing needed).
+	if level != null and level.get("enemies") != null:
+		var n: int = (level.get("enemies") as Array).size()
+		if _prev_enemy_count >= 0 and n < _prev_enemy_count:
+			for _i in range(_prev_enemy_count - n):
+				hud.add_kill()
+		_prev_enemy_count = n
 	# Headless safety: never hang forever on a level.
 	if Game.headless and hud.time > 180.0:
 		print("TIMEOUT level=", Game.level_index, " pos=", player.position)

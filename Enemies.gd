@@ -36,6 +36,10 @@ var _player: Node3D = null
 var _level: Node = null
 var _visual: Node3D = null
 var _t := 0.0
+## W12: pre-activation patrol anchor + predator lunge flag.
+var _home := Vector3.ZERO
+var _patrol_phase := 0.0
+var _is_predator := false
 
 static var _box_mesh: BoxMesh = null
 static var _mat_cache := {}
@@ -71,6 +75,8 @@ func _ready() -> void:
 	add_child(_collision)
 	_player = get_tree().get_first_node_in_group("player")
 	_level = get_parent()
+	_home = global_position
+	_is_predator = is_boss or kind in ["raptor", "trex"]
 	# NOTE: the level's _spawn_enemies_and_packs owns the `enemies` array;
 	# do not append here (double-add would double-erase on death).
 	body_entered.connect(_on_body_entered)
@@ -110,14 +116,38 @@ func _physics_process(delta: float) -> void:
 		if flat < ar and absf(to.y) < 14.0:
 			active = true
 		else:
+			# W12: idle patrol -- slow circle around the spawn anchor so
+			# creatures read as alive before they engage (visual only;
+			# activation radius / chase behaviour unchanged).
+			_patrol_phase += delta * 0.9
+			var target := _home + Vector3(cos(_patrol_phase) * 1.4, 0.0,
+					sin(_patrol_phase) * 1.4)
+			var d := Vector3(target.x - global_position.x, 0.0,
+					target.z - global_position.z)
+			if d.length() > 0.05:
+				global_position += d.normalized() * minf(d.length(), 1.2 * delta)
+			_snap_floor(delta)
+			if _visual != null:
+				_visual.position.y = absf(sin(_t * 9.0)) * 0.08 * scale_f
 			return
-	# Chase: steer straight at the player on XZ.
+	# Chase: steer straight at the player on XZ. W12: predators lunge
+	# (1.45x) inside 6 m so close-range encounters feel dangerous.
+	var spd := speed
+	if _is_predator and flat < 6.0 and flat > TOUCH_R * 0.7:
+		spd *= 1.45
 	if flat > TOUCH_R * 0.7:
 		var dir := Vector3(to.x, 0.0, to.z).normalized()
-		global_position += dir * speed * delta
+		global_position += dir * spd * delta
 		if _visual != null:
 			_visual.rotation.y = atan2(dir.x, dir.z) + PI
-	# Floor snap: ray down, follow the pad surface (hover over small gaps).
+	_snap_floor(delta)
+	# Gallop bob so creatures read as alive.
+	if _visual != null:
+		_visual.position.y = absf(sin(_t * 9.0)) * 0.08 * scale_f
+
+
+## Floor snap: ray down, follow the pad surface (hover over small gaps).
+func _snap_floor(delta: float) -> void:
 	var sp := get_world_3d().direct_space_state
 	var from := global_position + Vector3(0, 2.0, 0)
 	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -9.0, 0)))
@@ -125,9 +155,6 @@ func _physics_process(delta: float) -> void:
 	if not hit.is_empty():
 		want_y = float(hit.position.y)
 	global_position.y = move_toward(global_position.y, want_y, 10.0 * delta)
-	# Gallop bob so creatures read as alive.
-	if _visual != null:
-		_visual.position.y = absf(sin(_t * 9.0)) * 0.08 * scale_f
 
 
 func hurt(d: int, _from: Vector3 = Vector3.ZERO) -> void:

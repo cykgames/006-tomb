@@ -1,5 +1,22 @@
 # 006-tomb — DEV CHECKPOINT (2026-11-15)
 
+## W12 entertainment + scene richness (2026-12-25, v0.2.4/114, unpushed)
+- Scene: LevelGen._build_landmarks() -- batched visual-only themed landmarks
+  (crystal/obelisk/spire/palm/banner) strided ~18 candidates, clearance-checked
+  vs all nav (never on another lane), + 2 banner poles flanking goal pad.
+  _build_weather() -- one budget-guarded emitter per theme family:
+  snow (SNOW/FROST/ALPINE), sand (DESERT/CANYON), fireflies (JUNGLE/OASIS),
+  ember_rain (VOLCANO), star_motes (SPACE/CYBER), none otherwise.
+- Entertainment: HUD coin streak (4 s window, STREAK xN label, toast at
+  multiples of 5, fall breaks it) + KO counter (Main polls level.enemies
+  shrink). Display-only: stars/saves unchanged.
+- Enemies: pre-activation patrol circle around spawn anchor; predators
+  (raptor/trex/boss) lunge 1.45x inside 6 m. Floor snap extracted to
+  _snap_floor() shared by patrol + chase.
+- Tests: tools/test_w12.tscn (30 chambers landmarks>=4 + weather mapping,
+  HUD streak/KO, patrol/activation/lunge). Battery 16/16 + python 4/4 +
+  bot clear route 0: 30/30 CLEAR_PASS (SHARD_PASS). APK v0.2.4/114 exported.
+
 ## Camera orbit drag (2026-12-12)
 
 - Feature (user request): drag on the right half of the screen orbits the

@@ -501,6 +501,10 @@ var treasure_lights: Array = []    # treasure OmniLights (warm pulse)
 var _fx_used := 0                 # W4: particles spawned so far (budget guard)
 var _props_root: Node3D = null    # W4: ThemeProps MultiMesh batch parent
 var _shell_root: Node3D = null    # W4: ShellDressing MultiMesh batch parent
+## W12 scene richness: landmarks placed by _build_landmarks() (visual only)
+## and the weather emitter kind chosen by _build_weather() ("" = none).
+var landmark_count := 0
+var weather_kind := ""
 
 signal finished(final_time: float)
 signal coin_taken(pos: Vector3)
@@ -543,6 +547,7 @@ func _ready() -> void:
 	_build_decorations()
 	_build_theme_props()
 	_build_pad_dressing()
+	_build_landmarks()
 	kill_y = _min_top - 12.0
 	_build_interior_shell()
 	_build_background()
@@ -551,6 +556,7 @@ func _ready() -> void:
 	_build_light()
 	_build_rim_light()
 	_build_dust()
+	_build_weather()
 
 
 ## Spacious indoor shell (user request 2026-12-14): wraps the whole route in
@@ -3016,6 +3022,143 @@ func _build_pad_dressing() -> void:
 			_batch_add(_shell_root, "box",
 					Vector3(sx, _min_top + 6.5, p3.z),
 					Vector3(0.1, 3.2, 1.1), banner, 0.95)
+
+
+## W12: themed landmarks flanking the course (visual only, MultiMesh
+## batched, no collision / no nav). Strided so the count stays ~14 per
+## chamber on the long W9 courses; each candidate is clearance-checked
+## against every other nav waypoint (same rule as _build_theme_props) so
+## a landmark never lands on another lane's pads. Plus two banner poles
+## flanking the primary goal pad.
+func _build_landmarks() -> void:
+	if _props_root == null or nav.is_empty():
+		return
+	var tname := String(theme["name"])
+	var accent: Color = theme.get("accent", Color(1.0, 0.72, 0.32))
+	var stone: Color = theme["stone"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8200 + Game.level_index
+	var step := maxi(8, int(ceil(float(nav.size()) / 18.0)))
+	var placed: Array[Vector2] = []
+	for i in range(nav.size()):
+		if i % step != 0:
+			continue
+		if bool(nav[i].get("cp", false)):
+			continue
+		var p: Vector3 = nav[i]["pos"]
+		var side := 1.0 if (i / step) % 2 == 0 else -1.0
+		var px := p.x + side * rng.randf_range(5.5, 7.5)
+		var pz := p.z + rng.randf_range(-1.5, 1.5)
+		var clear := true
+		for j in range(nav.size()):
+			if j == i:
+				continue
+			var q: Vector3 = nav[j]["pos"]
+			if absf(q.y - p.y) < 3.0 and Vector2(q.x - px, q.z - pz).length() < 3.5:
+				clear = false
+				break
+		if clear:
+			for pp in placed:
+				if Vector2(pp.x - px, pp.y - pz).length() < 4.0:
+					clear = false
+					break
+		if not clear:
+			continue
+		placed.append(Vector2(px, pz))
+		_landmark(tname, px, p.y - 0.6, pz, accent, stone, rng)
+		landmark_count += 1
+	# Goal flank: two banner poles beside the primary goal pad.
+	if not goal_positions.is_empty():
+		var gp: Vector3 = goal_positions[0]
+		var top := gp.y - 1.5
+		for sx in [-2.8, 2.8]:
+			_batch_add(_props_root, "box", Vector3(gp.x + sx, top + 1.1, gp.z),
+					Vector3(0.18, 2.2, 0.18), Color(0.3, 0.22, 0.15), 0.9)
+			_batch_add(_props_root, "box", Vector3(gp.x + sx, top + 1.7, gp.z),
+					Vector3(0.9, 1.1, 0.08), accent.darkened(0.35), 0.95)
+
+
+func _landmark(tname: String, x: float, y: float, z: float,
+		accent: Color, stone: Color, rng: RandomNumberGenerator) -> void:
+	match tname:
+		"SPACE", "CYBER", "ABYSS", "CRYPT":
+			# Crystal cluster: emissive cones on a stone base.
+			_batch_add(_props_root, "box", Vector3(x, y + 0.15, z),
+					Vector3(1.4, 0.3, 1.4), stone.darkened(0.2), 1.0)
+			_batch_add(_props_root, "cone", Vector3(x, y + 1.1, z),
+					Vector3(0.9, 2.0, 0.9), accent, 0.4, true)
+			_batch_add(_props_root, "cone", Vector3(x + 0.7, y + 0.7, z + 0.4),
+					Vector3(0.55, 1.2, 0.55), accent.lightened(0.15), 0.4, true)
+		"VOLCANO", "DESERT", "CANYON", "TREASURE":
+			# Obelisk: tall slab + pyramid cap + base.
+			_batch_add(_props_root, "box", Vector3(x, y + 0.2, z),
+					Vector3(1.6, 0.4, 1.6), stone.darkened(0.25), 1.0)
+			_batch_add(_props_root, "box", Vector3(x, y + 2.3, z),
+					Vector3(0.85, 4.2, 0.85), stone, 0.95)
+			_batch_add(_props_root, "cone", Vector3(x, y + 4.7, z),
+					Vector3(1.0, 0.9, 1.0), accent.darkened(0.2), 0.6, true)
+		"FROST", "SNOW", "ALPINE", "SKY", "SKYCITY":
+			# Spire: tall cone on a base.
+			_batch_add(_props_root, "box", Vector3(x, y + 0.2, z),
+					Vector3(1.5, 0.4, 1.5), stone.darkened(0.2), 1.0)
+			_batch_add(_props_root, "cone", Vector3(x, y + 2.2, z),
+					Vector3(1.3, 4.0, 1.3), stone.lightened(0.1), 0.8)
+		"JUNGLE", "OASIS":
+			# Palm: trunk + three flat leaf slabs.
+			_batch_add(_props_root, "box", Vector3(x, y + 1.4, z),
+					Vector3(0.35, 2.8, 0.35), Color(0.35, 0.24, 0.14), 1.0)
+			for k in range(3):
+				var a := float(k) * TAU / 3.0 + rng.randf() * 0.4
+				_batch_add(_props_root, "box",
+						Vector3(x + cos(a) * 0.9, y + 2.9, z + sin(a) * 0.9),
+						Vector3(1.7, 0.08, 0.45), Color(0.22, 0.5, 0.2), 0.9)
+		_:
+			# Banner pole (TOMB / GRANDHALL / default).
+			_batch_add(_props_root, "box", Vector3(x, y + 1.3, z),
+					Vector3(0.16, 2.6, 0.16), Color(0.3, 0.22, 0.15), 0.9)
+			_batch_add(_props_root, "box", Vector3(x, y + 2.1, z),
+					Vector3(0.95, 1.2, 0.08), accent.darkened(0.35), 0.95)
+
+
+## W12: one theme-specific weather emitter over the course volume
+## (budget-guarded via _make_fx; visual only). Sets weather_kind so
+## tests can assert the mapping without inspecting particle nodes.
+func _build_weather() -> void:
+	if nav.is_empty():
+		return
+	var tname := String(theme["name"])
+	var lo := Vector3(INF, INF, INF)
+	var hi := Vector3(-INF, -INF, -INF)
+	for n in nav:
+		var p: Vector3 = n["pos"]
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var center := (lo + hi) / 2.0
+	var extents := (hi - lo) / 2.0 + Vector3(3.0, 2.0, 3.0)
+	var w: GPUParticles3D = null
+	match tname:
+		"SNOW", "FROST", "ALPINE":
+			weather_kind = "snow"
+			w = _make_fx(28, center, Color(0.92, 0.96, 1.0, 0.8), 6.0,
+					0.4, 0.9, false, -0.6, extents, 12.0)
+		"DESERT", "CANYON":
+			weather_kind = "sand"
+			w = _make_fx(24, center, Color(0.9, 0.78, 0.5, 0.5), 4.0,
+					0.8, 1.6, true, 0.0, extents, 180.0)
+		"JUNGLE", "OASIS":
+			weather_kind = "fireflies"
+			w = _make_fx(20, center, Color(0.6, 1.0, 0.4, 0.8), 5.0,
+					0.2, 0.5, true, 0.0, extents, 180.0)
+		"VOLCANO":
+			weather_kind = "ember_rain"
+			w = _make_fx(24, center, Color(1.0, 0.45, 0.15, 0.85), 3.0,
+					0.5, 1.0, false, -1.2, extents, 20.0)
+		"SPACE", "CYBER":
+			weather_kind = "star_motes"
+			w = _make_fx(20, center, Color(0.7, 0.9, 1.0, 0.7), 7.0,
+					0.05, 0.15, true, 0.0, extents, 180.0)
+	if w != null:
+		add_child(w)
 
 
 func _build_background() -> void:
