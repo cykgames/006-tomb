@@ -134,12 +134,14 @@ func hurt(d: int, _from: Vector3 = Vector3.ZERO) -> void:
 	if _dead:
 		return
 	hp -= d
-	# Hit flash: brighten then restore via modulate on the visual.
-	if _visual != null:
-		_visual.modulate = Color(2.2, 1.4, 1.4)
-		_flash_t = 0.12
+	# Death check FIRST: the cosmetic hit flash below must never be able to
+	# abort it (a bad flash used to skip _die() -> unkillable enemy).
 	if hp <= 0:
 		_die()
+		return
+	# Hit flash: brief scale pulse. Part materials are shared/cached, so a
+	# per-enemy tint would need material clones; a pulse reads just as well.
+	_flash_t = 0.12
 
 
 var _flash_t := 0.0
@@ -148,8 +150,11 @@ var _flash_t := 0.0
 func _process(delta: float) -> void:
 	if _flash_t > 0.0:
 		_flash_t -= delta
-		if _flash_t <= 0.0 and _visual != null and is_instance_valid(_visual):
-			_visual.modulate = Color.WHITE
+		if _visual != null and is_instance_valid(_visual):
+			var s := 1.0 + 0.18 * maxf(0.0, _flash_t / 0.12)
+			_visual.scale = Vector3.ONE * scale_f * s
+			if _flash_t <= 0.0:
+				_visual.scale = Vector3.ONE * scale_f
 
 
 func _die() -> void:

@@ -21,16 +21,17 @@ extends Node
 var _fails := 0
 
 ## Baseline chambers, verbatim from the LEVELS table. Re-pinned 2026-12-20
-## (turn-rich redesign) and again 2026-12-23 for W8 multi-route forks
-## ["H", [...]]; the comparison is now deep/recursive and the relic scan also
-## descends into fork branches. This guards against ACCIDENTAL drift from the
-## current design.
+## (turn-rich redesign), again 2026-12-23 for W8 multi-route forks
+## ["H", [...]], and again 2026-12-25 for the W10 two-layer ["Z", 16] drop
+## decks (chambers 0 ENTRANCE + 4 CRUMBLE DEPTHS). The comparison is now
+## deep/recursive and the relic scan also descends into fork branches. This
+## guards against ACCIDENTAL drift from the current design.
 const ORIG := [
 	{"name": "ENTRANCE", "par": 45.0, "steps": [
 		["G", 1.5], ["P", 6, 8], ["C", 3.5], ["H", [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
 			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
-		]], ["T", 1], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
+		]], ["T", 1], ["P", 4, 12], ["Z", 16], ["K", 3.0], ["P", 4, 8]]},
 	{"name": "BLADE HALL", "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["H", [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["X", 6], ["P", 4, 6], ["T", 1], ["P", 4, 8]],
@@ -50,7 +51,7 @@ const ORIG := [
 		["G", 2.5], ["P", 4, 6], ["H", [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["X", 6], ["P", 4, 6], ["T", -1], ["P", 4, 8]],
 			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
-		]], ["T", 1], ["F", 3], ["X", 6], ["P", 4, 6], ["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
+		]], ["T", 1], ["F", 3], ["X", 6], ["P", 4, 6], ["Z", 16], ["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
 	{"name": "TREASURE SANCTUM", "par": 70.0, "steps": [
 		["G", 2.5], ["P", 4, 6], ["C", 3.5], ["T", -1], ["W", 2], ["G", 2.5], ["P", 4, 4], ["H", [
 			[["T", 1], ["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
