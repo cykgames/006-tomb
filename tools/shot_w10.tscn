@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://tombshotw10"]
+
+[ext_resource type="Script" path="res://tools/shot_w10.gd" id="1"]
+
+[node name="ShotW10" type="Node"]
+script = ExtResource("1")

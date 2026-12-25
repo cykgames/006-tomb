@@ -60,7 +60,7 @@ def main() -> int:
     cv = func_body(rig, "cycle_view")
     check("rig.cycle_view_resets_yaw", "orbit_yaw = 0.0" in cv)
     check("rig.cycle_view_resets_pitch", "orbit_pitch = 0.0" in cv)
-    check("rig.cycle_view_keeps_mode", "view_mode = (view_mode + 1) % 4" in cv)
+    check("rig.cycle_view_keeps_mode", "view_mode = (view_mode + 1) % 5" in cv)
 
     # --- preset path uses orbit ---
     vo = func_body(rig, "_view_offset")

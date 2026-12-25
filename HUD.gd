@@ -32,8 +32,14 @@ var _jump_button: Button
 var _pause_button: Button
 var _cam_button: Button
 var _cam_glyph: Label
+## W10 combat UI: hearts + weapon cycle + attack key.
+var _hearts_label: Label
+var _weapon_button: Button
+var _atk_button: Button
+var _atk_held := false
 
-const CAM_MODE_NAMES := ["TOP", "6H", "5H", "7H"]
+const CAM_MODE_NAMES := ["TOP", "6H", "5H", "7H", "HEAD"]
+const Weapons = preload("res://Weapons.gd")
 var _pause_panel: ColorRect
 var _flash: ColorRect
 var _joy: Joystick
@@ -47,6 +53,15 @@ var _progress: ProgressBar
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
+	# W10 combat wiring: hearts + weapon glyph follow the player state.
+	if player != null:
+		if player.has_signal("hp_changed"):
+			player.hp_changed.connect(_update_hearts)
+		if player.has_signal("weapon_changed"):
+			player.weapon_changed.connect(_update_weapon_glyph)
+		if player.get("hp") != null:
+			_update_hearts(int(player.get("hp")))
+		_update_weapon_glyph(int(player.get("weapon_idx")))
 	if DisplayServer.get_name() == "headless":
 		start_run()
 	else:
@@ -332,6 +347,40 @@ func _build_ui() -> void:
 	_jump_button.button_down.connect(_on_jump_down); _jump_button.button_up.connect(_on_jump_up)
 	add_child(_jump_button)
 
+	# W10 combat keys: ATTACK (left of jump) + weapon cycle (above attack).
+	_atk_button = _mk_button("ATK", 64)
+	var aw := 250.0
+	_atk_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_atk_button.offset_left = -jd - 30 - 24 - aw; _atk_button.offset_right = -jd - 30 - 24
+	_atk_button.offset_top = -272; _atk_button.offset_bottom = -22
+	for sn in ["normal", "pressed", "hover"]:
+		var asb: StyleBoxFlat = _atk_button.get_theme_stylebox(sn)
+		asb.set_corner_radius_all(int(aw / 2.0))
+		asb.set_border_width_all(4)
+	_atk_button.button_down.connect(_on_atk_down)
+	_atk_button.button_up.connect(_on_atk_up)
+	add_child(_atk_button)
+	_weapon_button = _mk_button("K", 52)
+	var ww := 140.0
+	_weapon_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_weapon_button.offset_left = -jd - 30 - 24 - ww; _weapon_button.offset_right = -jd - 30 - 24
+	_weapon_button.offset_top = -436; _weapon_button.offset_bottom = -296
+	for sn in ["normal", "pressed", "hover"]:
+		var wsb: StyleBoxFlat = _weapon_button.get_theme_stylebox(sn)
+		wsb.set_corner_radius_all(int(ww / 2.0))
+		wsb.set_border_width_all(4)
+	_weapon_button.pressed.connect(_on_weapon_pressed)
+	add_child(_weapon_button)
+	# Hearts (top-left, under the info bar).
+	_hearts_label = _mk_label("", 44)
+	_hearts_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_hearts_label.offset_left = 18.0
+	_hearts_label.offset_right = 340.0
+	_hearts_label.offset_top = 72.0
+	_hearts_label.offset_bottom = 126.0
+	_hearts_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hearts_label)
+
 	_flash = ColorRect.new()
 	_flash.color = Color(1, 0.1, 0.1, 0)
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -425,6 +474,9 @@ func _process(delta: float) -> void:
 			and not Input.is_action_just_pressed("pause"):
 		toggle_pause()
 	player.input_dir = _joy.output
+	# W10: holding the attack key auto-fires (weapon cooldown gates the rate).
+	if _atk_held and running and not paused and player != null:
+		player.attack()
 	if running:
 		time += delta
 		_time_label.text = "TIME %05.1f" % time
@@ -613,3 +665,45 @@ func _on_jump_down() -> void:
 
 func _on_jump_up() -> void:
 	Input.action_release("jump")
+
+
+## W10: attack key -- fire once on press, then auto-fire while held.
+func _on_atk_down() -> void:
+	_atk_held = true
+	if not started:
+		start_run()
+	if player != null:
+		player.attack()
+
+
+func _on_atk_up() -> void:
+	_atk_held = false
+
+
+## W10: weapon cycle button.
+func _on_weapon_pressed() -> void:
+	if player != null and player.has_method("cycle_weapon"):
+		player.cycle_weapon()
+
+
+## W10: hearts row (rich text: filled red / empty grey).
+func _update_hearts(hp: int) -> void:
+	if _hearts_label == null:
+		return
+	var s := ""
+	for i in range(3):
+		if i < hp:
+			s += "♥"
+		else:
+			s += "♡"
+	_hearts_label.text = s
+	_hearts_label.add_theme_color_override("font_color", Color(1.0, 0.27, 0.33) if hp > 0 else Color(0.35, 0.37, 0.42))
+
+
+## W10: weapon glyph on the cycle button + toast with the weapon name.
+func _update_weapon_glyph(idx: int) -> void:
+	if _weapon_button == null:
+		return
+	var w: Dictionary = Weapons.WEAPONS[idx]
+	_weapon_button.text = String(w["glyph"])
+	toast("WEAPON: %s" % String(w["id"]).to_upper())

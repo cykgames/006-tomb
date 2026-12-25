@@ -26,6 +26,11 @@ signal landed
 signal fell
 signal bounced
 signal checkpoint_reached(pos: Vector3)
+## W10 combat: HP / weapon signals for the HUD.
+signal hp_changed(hp: int)
+signal healed
+signal weapon_changed(idx: int)
+signal attacked(kind: String)
 
 ## Analog stick input from the HUD joystick: x = right, y = down (screen).
 var input_dir := Vector2.ZERO
@@ -51,6 +56,17 @@ var _ap_no_advance := false   # W4A: suppress waypoint advance (pillar mid-air)
 var _mantle_target: Variant = null
 var _mantle_from := Vector3.ZERO
 var _mantle_t := 0.0
+# W10 combat state: HP, weapons, i-frames.
+const HP_MAX := 3
+const IFRAME_TIME := 1.2
+var hp := HP_MAX
+var weapon_idx := 0
+var _atk_cd := 0.0
+var _iframe := 0.0
+var _atk_swing := 0.0
+var _blink := false
+var _weapon_node: Node3D = null
+const Weapons = preload("res://Weapons.gd")
 
 @onready var level: Node3D = get_parent().get_node("LevelGen")
 @onready var hud: CanvasLayer = get_parent().get_node("HUD")
@@ -75,6 +91,7 @@ func _ready() -> void:
 	_last_checkpoint = level.spawn_point
 	_build_visual()
 	_build_dust()
+	_update_weapon_visual()
 	# Idle facing = course direction (-Z). The Kenney glTF faces +Z at yaw 0,
 	# so it needs PI at rest; the block model already faces -Z. Snap the yaw
 	# so the first frames do not show a 180deg spin.
@@ -232,6 +249,10 @@ func _build_dust() -> void:
 func _physics_process(delta: float) -> void:
 	if _dead or not started:
 		return
+	# W10 combat timers tick even mid-mantle.
+	_atk_cd = maxf(0.0, _atk_cd - delta)
+	_iframe = maxf(0.0, _iframe - delta)
+	_atk_swing = maxf(0.0, _atk_swing - delta)
 	if _mantle_target != null:
 		_mantle_t += delta
 		var k := clampf(_mantle_t / 0.28, 0.0, 1.0)
@@ -536,6 +557,13 @@ func _process(delta: float) -> void:
 			_leg_r.rotation.x = 0.0
 			_arm_l.rotation.x = 0.0
 			_arm_r.rotation.x = 0.0
+	# W10: attack swing override + i-frame blink.
+	if _atk_swing > 0.0 and _arm_r != null:
+		_arm_r.rotation.x = -1.9
+	if _iframe > 0.0:
+		_visual.visible = fmod(_anim_t, 0.16) < 0.09
+	elif not _visual.visible:
+		_visual.visible = true
 	# Squash & stretch spring back to rest.
 	if absf(_squash) > 0.001:
 		_squash = move_toward(_squash, 0.0, delta * 5.0)
@@ -544,6 +572,149 @@ func _process(delta: float) -> void:
 		_visual.scale = Vector3.ONE
 	# W4A: sinking sand -- the character sinks into the sand as _sink grows.
 	_visual.position.y = (-0.8 if _gltf_mode else -0.7) - minf(_sink * 0.13, 0.4)
+
+
+## W10: forward vector of the block character (faces -Z at yaw 0). Used by
+## the camera HEAD mode and weapon aim.
+func head_forward() -> Vector3:
+	return Vector3(-sin(_facing), 0.0, -cos(_facing))
+
+
+## W10: take damage. Headless runs are immune (bot regression tests);
+## i-frames prevent grind damage. HP 0 -> full heal + checkpoint respawn.
+func hurt(n: int, from: Vector3 = Vector3.ZERO) -> void:
+	if Game.headless or _iframe > 0.0 or _dead or not started:
+		return
+	hp -= n
+	_iframe = IFRAME_TIME
+	hp_changed.emit(hp)
+	hud.flash_red()
+	var cam := get_parent().get_node_or_null("CameraRig")
+	if cam != null and cam.has_method("add_trauma"):
+		cam.add_trauma(0.45)
+	# Knockback away from the hit source.
+	if from != Vector3.ZERO:
+		var away := position - from
+		away.y = 0.0
+		if away.length() > 0.1:
+			velocity += away.normalized() * 5.0
+			velocity.y = maxf(velocity.y, 3.0)
+	if hp <= 0:
+		hp = HP_MAX
+		hp_changed.emit(hp)
+		respawn()
+
+
+## W10: heal up to HP_MAX. Returns true when the heal actually applied
+## (health packs stay on the ground at full HP).
+func heal(n: int) -> bool:
+	if hp >= HP_MAX:
+		return false
+	hp = mini(HP_MAX, hp + n)
+	hp_changed.emit(hp)
+	healed.emit()
+	return true
+
+
+## W10: cycle knife -> gun -> cannon.
+func cycle_weapon() -> void:
+	weapon_idx = (weapon_idx + 1) % Weapons.WEAPONS.size()
+	weapon_changed.emit(weapon_idx)
+	_update_weapon_visual()
+
+
+## W10: attack with the current weapon. Aim assist snaps to the nearest
+## enemy inside a forward cone so touch play stays fair.
+func attack() -> void:
+	if _atk_cd > 0.0 or _dead or not started:
+		return
+	var w: Dictionary = Weapons.WEAPONS[weapon_idx]
+	_atk_cd = float(w["cd"])
+	_atk_swing = 0.22
+	attacked.emit(String(w["id"]))
+	var dir := _aim_dir()
+	var muzzle := global_position + Vector3(0, 1.05, 0) + dir * 0.55
+	if bool(w.get("melee", false)):
+		# Instant arc: every enemy in range and inside the forward cone.
+		var enemies: Array = level.enemies if level != null else []
+		for e in enemies:
+			if not is_instance_valid(e):
+				continue
+			var to: Vector3 = e.global_position - global_position
+			to.y = 0.0
+			var d := to.length()
+			if d < float(w["range"]) + float(e.get("scale_f")) and d > 0.05:
+				if to.normalized().dot(dir) > 0.25:
+					e.hurt(int(w["dmg"]), global_position)
+	else:
+		Weapons.fire(level, muzzle, dir, w)
+
+
+## W10: aim direction with enemy snap (16 m, ~75 deg cone).
+func _aim_dir() -> Vector3:
+	var fwd := head_forward()
+	var best: Node3D = null
+	var best_dot := 0.3
+	if level != null:
+		var enemies: Array = level.enemies
+		for e in enemies:
+			if not is_instance_valid(e):
+				continue
+			var to: Vector3 = e.global_position - global_position
+			to.y = 0.0
+			var d := to.length()
+			if d < 16.0 and d > 0.5:
+				var dot := to.normalized().dot(fwd)
+				if dot > best_dot:
+					best_dot = dot
+					best = e
+	if best != null:
+		var to2: Vector3 = best.global_position - global_position
+		to2.y = 0.0
+		if to2.length() > 0.05:
+			return to2.normalized()
+	return fwd
+
+
+## W10: held weapon in the right hand (shared unit-box meshes).
+func _update_weapon_visual() -> void:
+	if _weapon_node != null and is_instance_valid(_weapon_node):
+		_weapon_node.queue_free()
+	_weapon_node = null
+	if _gltf_mode or _arm_r == null:
+		return
+	var w: Dictionary = Weapons.WEAPONS[weapon_idx]
+	var node := Node3D.new()
+	node.position = Vector3(0, -0.52, -0.05)
+	_arm_r.add_child(node)
+	_weapon_node = node
+	var steel := Color(0.62, 0.64, 0.68)
+	var dark := Color(0.16, 0.16, 0.18)
+	match String(w["id"]):
+		"knife":
+			_wbox(node, Vector3(0.05, 0.46, 0.10), steel, Vector3(0, 0.18, 0))
+			_wbox(node, Vector3(0.06, 0.14, 0.07), Color(0.3, 0.2, 0.12), Vector3(0, -0.10, 0))
+		"gun":
+			_wbox(node, Vector3(0.09, 0.14, 0.38), dark, Vector3(0, 0.05, -0.10))
+			_wbox(node, Vector3(0.07, 0.16, 0.09), dark, Vector3(0, -0.08, 0.02))
+		"cannon":
+			_wbox(node, Vector3(0.16, 0.16, 0.46), dark, Vector3(0, 0.06, -0.12))
+			_wbox(node, Vector3(0.18, 0.18, 0.08), Color(0.6, 0.2, 0.1), Vector3(0, 0.06, -0.36))
+
+
+static var _wbox_mesh: BoxMesh = null
+
+
+func _wbox(parent: Node3D, size: Vector3, col: Color, pos: Vector3) -> void:
+	if _wbox_mesh == null:
+		_wbox_mesh = BoxMesh.new()
+		_wbox_mesh.size = Vector3.ONE
+	var mi := MeshInstance3D.new()
+	mi.mesh = _wbox_mesh
+	mi.scale = size
+	mi.position = pos
+	mi.material_override = _char_mat(col)
+	parent.add_child(mi)
 
 
 func respawn() -> void:
@@ -555,6 +726,9 @@ func respawn() -> void:
 	_mantle_target = null
 	_sink = 0.0
 	_on_sand = false
+	# W10: brief mercy i-frames after a respawn.
+	_iframe = 1.2
+	_atk_cd = 0.0
 	if autopilot:
 		# Resume from the nav waypoint nearest the checkpoint we fell back to.
 		var best := 0

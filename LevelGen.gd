@@ -227,7 +227,7 @@ const LEVELS := [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
 			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
 		]],
-		["T", 1], ["P", 4, 12], ["K", 3.0], ["P", 4, 8]]},
+		["T", 1], ["P", 4, 12], ["Z", 16], ["K", 3.0], ["P", 4, 8]]},
 	{"name": "BLADE HALL", "world": 0, "theme": 1, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
@@ -235,14 +235,14 @@ const LEVELS := [
 			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["X", 6], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
 		]],
 		["T", -1], ["X", 6], ["G", 3.0], ["P", 4, 6], ["F", 3], ["P", 4, 8], ["X", 6], ["G", 2.5], ["P", 4, 8]]},
-	{"name": "LEVER GATE", "world": 0, "theme": 2, "par": 55.0, "steps": [
+	{"name": "LEVER GATE", "world": 0, "theme": 2, "par": 55.0, "puzzle": true, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
 			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
 		]],
 		["T", 1], ["W", 0], ["G", 2.5], ["P", 4, 4], ["D", 0, 6], ["G", 2.5], ["P", 4, 8], ["R", "relic1"], ["G", 3.0], ["P", 4, 8]]},
-	{"name": "PRESSURE PATH", "world": 0, "theme": 3, "par": 60.0, "steps": [
+	{"name": "PRESSURE PATH", "world": 0, "theme": 3, "par": 60.0, "puzzle": true, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
 			[["G", 3.0], ["P", 4, 8], ["K", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 8]],
@@ -255,7 +255,7 @@ const LEVELS := [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["X", 6], ["P", 4, 6], ["T", -1], ["P", 4, 8]],
 			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["K", 3.0], ["P", 4, 8], ["T", 1], ["P", 4, 6]],
 		]],
-		["T", 1], ["F", 3], ["X", 6], ["P", 4, 6], ["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
+		["T", 1], ["F", 3], ["X", 6], ["P", 4, 6], ["Z", 16], ["R", "relic3"], ["G", 3.0], ["P", 4, 6], ["C", 3.5], ["P", 4, 8]]},
 	{"name": "SUNKEN COURT", "world": 0, "theme": 0, "par": 55.0, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
@@ -283,7 +283,7 @@ const LEVELS := [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["Y", 5], ["T", -1], ["P", 4, 8]],
 			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["Y", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
 		]],
-		["T", 1], ["Y", 5], ["E", 4], ["P", 4, 6], ["R", "relic4"], ["G", 3.0], ["P", 4, 8], ["T", -1]]},
+		["T", 1], ["Y", 5], ["E", 4], ["P", 4, 6], ["Z", 16], ["R", "relic4"], ["G", 3.0], ["P", 4, 8], ["T", -1]]},
 	{"name": "CRYPT RUN", "world": 1, "theme": 10, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
@@ -311,7 +311,7 @@ const LEVELS := [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
 			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["U", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
 		]],
-		["T", 1], ["N", 4, 6], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["P", 4, 8]]},
+		["T", 1], ["N", 4, 6], ["P", 4, 6], ["Z", 16], ["T", -1], ["N", 4, 6], ["P", 4, 8]]},
 	{"name": "MIRAGE WELL", "world": 2, "theme": 11, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
@@ -339,7 +339,7 @@ const LEVELS := [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
 			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["U", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
 		]],
-		["T", 1], ["U", 4], ["U", 4], ["P", 4, 6], ["T", -1], ["N", 4, 6], ["P", 4, 8]]},
+		["T", 1], ["U", 4], ["U", 4], ["P", 4, 6], ["Z", 16], ["T", -1], ["N", 4, 6], ["P", 4, 8]]},
 	{"name": "OASIS CROWN", "world": 2, "theme": 5, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
@@ -361,7 +361,7 @@ const LEVELS := [
 			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["X", 6], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
 		]],
 		["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["C", 3.5], ["T", 1], ["P", 4, 8]]},
-	{"name": "KEYED SANCTUM", "world": 3, "theme": 6, "par": 60.0, "steps": [
+	{"name": "KEYED SANCTUM", "world": 3, "theme": 6, "par": 60.0, "puzzle": true, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
 			[["G", 3.0], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["P", 4, 8]],
@@ -375,7 +375,7 @@ const LEVELS := [
 			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["E", 4], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
 		]],
 		["T", -1], ["Q", 5], ["P", 4, 6, 2.0], ["T", 1], ["V", 3], ["P", 4, 8]]},
-	{"name": "STORM ARCHIVE", "world": 3, "theme": 6, "par": 60.0, "steps": [
+	{"name": "STORM ARCHIVE", "world": 3, "theme": 6, "par": 60.0, "puzzle": true, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
 			[["G", 3.0], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["P", 4, 8]],
@@ -395,7 +395,7 @@ const LEVELS := [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["T", -1], ["P", 4, 8]],
 			[["T", -1], ["G", 3.0], ["P", 4, 8, -2.0], ["Y", 5], ["P", 4, 6], ["T", 1], ["P", 4, 6]],
 		]],
-		["T", 1], ["K", 3.0], ["Y", 5], ["P", 4, 6], ["T", -1], ["E", 4], ["P", 4, 8]]},
+		["T", 1], ["K", 3.0], ["Y", 5], ["P", 4, 6], ["Z", 16], ["T", -1], ["E", 4], ["P", 4, 8]]},
 	{"name": "VOID BRIDGE", "world": 4, "theme": 12, "par": 60.0, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
@@ -416,8 +416,8 @@ const LEVELS := [
 			[["G", 3.0], ["P", 4, 8], ["C", 3.0], ["P", 4, 8], ["X", 6], ["P", 4, 6], ["T", 1], ["P", 4, 8]],
 			[["T", 1], ["G", 3.0], ["P", 4, 8, -2.0], ["E", 4], ["P", 4, 6], ["T", -1], ["P", 4, 6]],
 		]],
-		["T", -1], ["X", 6], ["E", 4], ["Y", 5], ["F", 3], ["P", 4, 8], ["T", 1]]},
-	{"name": "ABYSS GATE", "world": 4, "theme": 7, "par": 65.0, "steps": [
+		["T", -1], ["X", 6], ["E", 4], ["Y", 5], ["F", 3], ["P", 4, 8], ["Z", 16], ["T", 1]]},
+	{"name": "ABYSS GATE", "world": 4, "theme": 7, "par": 65.0, "puzzle": true, "steps": [
 		["G", 2.5], ["P", 4, 6],
 		["H", [
 			[["G", 3.0], ["P", 4, 6], ["Q", 5], ["P", 4, 6, 2.0], ["T", -1], ["P", 4, 8]],
@@ -489,7 +489,10 @@ var _pending_landing := false     # gap landing edge awaiting its pad top height
 var _last_gap := 0.0              # W4A3: distance of the most recent G step (0 after a pad);
                                   # flood wait point backs up by this so it sits on solid
                                   # ground even when a gap precedes the flood (VOID BRIDGE).
+var _last_step_code := ""         # W10: step code of the previous _do_step (corner-square gate)
 var torch_lights: Array = []      # tomb torch OmniLights (flicker in _physics_process)
+var enemies: Array = []           # W10: live chaser enemies (Enemies.gd instances)
+var deck_points: Array = []       # W10: lower-deck centres (screenshot harness)
 # W5A visual polish (visual-only; no gameplay/nav/save impact):
 var flame_mat: StandardMaterial3D  # shared torch flame material (energy flicker)
 var rune_mat: StandardMaterial3D   # shared rune/accent material (slow pulse)
@@ -534,6 +537,7 @@ func _ready() -> void:
 	route_count = maxi(1, _next_route_id)
 	if not _have_primary and not goal_positions.is_empty():
 		goal_pos = goal_positions[0]
+	_spawn_enemies_and_packs()
 	_build_collision()
 	_build_chunk_meshes()
 	_build_decorations()
@@ -634,6 +638,7 @@ func _snake_steps(world: int, lvl: int) -> Array:
 
 func _do_step(s: Array, next_step = null) -> void:
 	var code := String(s[0])
+	_last_step_code = code
 	# W8: nav / box entries created by this step are tagged with the route
 	# that built them (bot route filter + cross-route overlap test).
 	var nav0 := nav.size()
@@ -664,6 +669,16 @@ func _do_step(s: Array, next_step = null) -> void:
 			if not (next_step is Array and String(next_step[0]) == "C"):
 				nav.append({"pos": _cursor - DIRS[_dir] * 0.5 + Vector3(0, 0.6, 0),
 						"kind": "normal", "ref": null})
+			# W10: bigger turns -- widen the corner with a 6x6 square pad so
+			# turns are roomy and readable. Only from solid pad ground, and
+			# never when a gap / lava / spikes / lower-deck / climb follows
+			# (the square would bridge into the hole).
+			var nxt_code := ""
+			if next_step is Array:
+				nxt_code = String(next_step[0])
+			if _last_step_code == "P" and nxt_code != "G" and nxt_code != "L" \
+					and nxt_code != "K" and nxt_code != "Z" and nxt_code != "C":
+				_corner_square(6.0)
 			_dir = (_dir + int(s[1]) + 4) % 4
 		"C": _climb(float(s[1]))
 		"K": _spikes(float(s[1]))
@@ -680,6 +695,7 @@ func _do_step(s: Array, next_step = null) -> void:
 		"J": _key()
 		"O": _lockdoor(int(s[1]), float(s[2]))
 		"Q": _pillar_elevator(float(s[1]))
+		"Z": _lower_deck(float(s[1]))
 		"H": _fork(s[1])
 	_tag_route(nav0, box0, child0)
 
@@ -1027,6 +1043,149 @@ func _climb(h: float) -> void:
 func _on_ledge_entered(body: Node3D, mantle_top: Vector3) -> void:
 	if body.is_in_group("player") and body.has_method("start_mantle"):
 		body.start_mantle(mantle_top)
+
+
+## W10: axis-aligned square pad centred on the cursor -- widens a turn
+## corner (6x6 instead of the 4-wide pad meeting). Pure floor: no nav,
+## coins or checkpoint. Used by the "T" step.
+func _corner_square(w: float) -> void:
+	var top := _cursor.y
+	var center := Vector3(_cursor.x, top - THICK / 2.0, _cursor.z)
+	var size := Vector3(w, THICK, w)
+	_boxes.append({"min": center - size / 2.0, "size": size, "gold": false})
+
+
+## W10 lower deck ("Z" step): a hole blown in the upper course with a
+## runnable lower route 6 m underneath, plus a climb back up at the far
+## end. Both layers are playable: the deck carries coins, the climb
+## returns to the upper course. Layout along +dir from the cursor:
+##   [0 .. d]        hole (no upper pad) -- walk off the edge to drop in
+##   [d .. d+3]      upper landing pad (solid ground after the climb)
+##   deck slab       width 4, top at upper_top-6, spans [0 .. d]
+##   climb wall      at [d .. d+2], top flush under the landing pad
+##   mantle zone     at the wall base -> pulls the player to the landing
+## Nav: deck-centre waypoint (bot drops in and runs), then the landing
+## top (the mantle zone carries the bot up; the high waypoint never
+## advances on its own, same trick as _climb).
+func _lower_deck(d: float) -> void:
+	var dir := DIRS[_dir]
+	var right := DIRS[(_dir + 1) % 4]
+	var upper_top := _cursor.y
+	var drop := 6.0
+	var lower_top := upper_top - drop
+	var w := 4.0
+	# Telegraph the drop: warning stripes on the upper edge.
+	_edge_stripes(_cursor + dir * 0.3 + Vector3(0, 0.05, 0), dir, right, w)
+	# Lower deck slab (solid).
+	var deck_center := _cursor + dir * (d / 2.0) + Vector3(0, lower_top - THICK / 2.0, 0)
+	var deck_size := Vector3(
+		absf(right.x) * w + absf(dir.x) * d, THICK,
+		absf(right.z) * w + absf(dir.z) * d)
+	_boxes.append({"min": deck_center - deck_size / 2.0, "size": deck_size, "gold": false})
+	_min_top = minf(_min_top, lower_top)
+	# Upper landing pad after the hole (the climb exit lands here).
+	var land_center := _cursor + dir * (d + 1.5) + Vector3(0, upper_top - THICK / 2.0, 0)
+	var land_size := Vector3(
+		absf(right.x) * w + absf(dir.x) * 3.0, THICK,
+		absf(right.z) * w + absf(dir.z) * 3.0)
+	_boxes.append({"min": land_center - land_size / 2.0, "size": land_size, "gold": false})
+	# Climb wall at the deck end: top 0.1 below the landing pad (no z-fight).
+	var climb_h := drop - 0.1
+	var wall_center := _cursor + dir * (d + 1.0) + Vector3(0, lower_top + climb_h / 2.0, 0)
+	var wall_size := Vector3(
+		absf(right.x) * w + absf(dir.x) * 2.0, climb_h,
+		absf(right.z) * w + absf(dir.z) * 2.0)
+	_boxes.append({"min": wall_center - wall_size / 2.0, "size": wall_size, "gold": false})
+	# Mantle zone at the wall base -> landing pad top.
+	var zone := Area3D.new()
+	zone.name = "Ledge_%d" % _special_count()
+	zone.position = _cursor + dir * (d - 0.6) + Vector3(0, lower_top + climb_h / 2.0, 0)
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(absf(right.x) * w + absf(dir.x) * 2.0, climb_h + 1.5, absf(right.z) * w + absf(dir.z) * 2.0)
+	col.shape = sh
+	zone.add_child(col)
+	var mantle_top := _cursor + dir * (d + 0.8) + Vector3(0, upper_top + 0.75, 0)
+	zone.body_entered.connect(_on_ledge_entered.bind(mantle_top))
+	add_child(zone)
+	# Nav: run the deck, then aim at the landing top (mantle carries you up).
+	nav.append({"pos": _cursor + dir * (d * 0.5) + Vector3(0, lower_top + 0.6, 0), "kind": "normal", "ref": null})
+	nav.append({"pos": _cursor + dir * (d + 1.5) + Vector3(0, upper_top + 0.6, 0), "kind": "normal", "ref": null})
+	deck_points.append(_cursor + dir * (d * 0.5) + Vector3(0, lower_top + 0.6, 0))
+	# Deck loot: coins mid-deck + one health pack.
+	_spawn_coin(self, _cursor + dir * (d * 0.35) + Vector3(0, lower_top + 0.9, 0))
+	_spawn_coin(self, _cursor + dir * (d * 0.7) + Vector3(0, lower_top + 0.9, 0))
+	HealthPackSpawn(self, _cursor + dir * (d * 0.55) + Vector3(0, lower_top + 0.8, 0))
+	# Advance the upper cursor across the hole + landing pad.
+	_cursor += dir * (d + 3.0)
+
+
+## W10: health pack spawn helper (keeps _lower_deck readable).
+func HealthPackSpawn(parent: Node3D, pos: Vector3) -> void:
+	var HP := load("res://HealthPack.gd")
+	if HP != null:
+		HP.spawn(parent, pos)
+
+
+## W10: populate the chamber with health packs + chaser enemies.
+## Puzzle levels (cfg "puzzle": true -- lever/plate/key/door mechanics)
+## stay enemy-free; every other level gets a world-flavoured pack of
+## animals / dinosaurs / villains, and the last level of each world
+## (index % 6 == 5) adds a boss that hunts from the start.
+const BOSS_EVERY := 6
+const ENEMY_POOLS := [
+	["wolf", "bandit"],
+	["raptor", "bandit"],
+	["boar", "raptor"],
+	["wolf", "trex"],
+	["mummy", "trex"],
+]
+
+
+func _spawn_enemies_and_packs() -> void:
+	# Main-route waypoints only (route -1 = shared prefix, 0 = primary).
+	var pts: Array = []
+	for n in nav:
+		var r: int = int(n.get("route", -1))
+		if r <= 0:
+			pts.append(n["pos"])
+	if pts.size() < 10:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5000 + Game.level_index * 131
+	var last := pts.size() - 1
+	# Health packs: three along the course (always, even on puzzle levels).
+	for f in [0.3, 0.6, 0.85]:
+		HealthPackSpawn(self, pts[int(f * float(last))] + Vector3(0, 0.2, 0))
+	var puzzle := bool(cfg.get("puzzle", false))
+	if puzzle:
+		return
+	var world := int(cfg.get("world", 0))
+	var pool: Array = ENEMY_POOLS[clampi(world, 0, ENEMY_POOLS.size() - 1)]
+	var is_boss := Game.level_index % BOSS_EVERY == BOSS_EVERY - 1
+	if is_boss:
+		var boss_kind := "mummy_lord" if world >= 3 else "trex"
+		var bp: Vector3 = pts[int(0.06 * float(last))]
+		var boss := EnemiesSpawn(self, boss_kind, bp - Vector3(0, 0.6, 0), true)
+		if boss != null:
+			enemies.append(boss)
+	var n_enemies := 3 + world
+	for i in range(n_enemies):
+		var f := 0.25 + 0.5 * float(i) / maxf(1.0, float(n_enemies - 1))
+		var p: Vector3 = pts[int(f * float(last))]
+		var kind: String = pool[rng.randi_range(0, pool.size() - 1)]
+		var e := EnemiesSpawn(self, kind, p - Vector3(0, 0.6, 0), false)
+		if e != null:
+			enemies.append(e)
+
+
+## W10: enemy factory wrapper (Enemies.gd adds itself to the group; the
+## level keeps the `enemies` array in sync on death).
+func EnemiesSpawn(parent: Node3D, kind: String, pos: Vector3, boss: bool) -> Node3D:
+	var E := load("res://Enemies.gd")
+	if E == null:
+		return null
+	return E.spawn(parent, kind, pos, boss)
 
 
 ## Spike pit: kill zone (respawn) with metal spike cones. Jump over it.
