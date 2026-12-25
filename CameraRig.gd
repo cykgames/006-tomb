@@ -31,19 +31,6 @@ const CHASE_LOOK_H := 0.9    # aim at chest/head height
 # Clock angles clockwise from 12 o'clock; the player faces -Z (12 o'clock).
 const CHASE_CLOCK_DEG := [180.0, 150.0, 210.0]  # modes 1,2,3 = 6,5,7
 
-## W10 mode 4 "HEAD": perched behind the skull, looking down 15 deg -- the
-## over-the-shoulder chase view. Auto-engaged while an enemy hunts nearby
-## (see _process), manual via the view cycle button.
-const HEAD_MODE := 4
-const HEAD_BACK := 3.0       # behind the player
-const HEAD_UP := 2.7         # above the player's feet
-const HEAD_LOOK_AHEAD := 4.0 # look point distance in front
-const HEAD_LOOK_H := 0.9     # look point height (=> ~15 deg down-pitch)
-const HEAD_CHASE_R := 16.0   # enemy within this range triggers auto-switch
-const HEAD_RELEASE_S := 2.5  # seconds enemy-free before auto-release
-var _auto_saved_mode := 1
-var _chase_timer := 0.0
-
 ## Manual orbit drag (user request 2026-12-12, quadrant revision 2026-12-14):
 ## a finger anywhere OUTSIDE the bottom-left joystick quadrant orbits the
 ## camera around the player. Horizontal drag = yaw (the camera turns exactly
@@ -110,24 +97,14 @@ func _apply_orbit(base: Vector3) -> Vector3:
 
 
 func cycle_view() -> void:
-	view_mode = (view_mode + 1) % 5
+	view_mode = (view_mode + 1) % 4
 	orbit_yaw = 0.0
 	orbit_pitch = 0.0
 	_orbit_touch = -1
 	snap()
 
 
-## W10: player facing (HEAD mode sits behind the skull).
-func _head_fwd() -> Vector3:
-	if target != null and target.has_method("head_forward"):
-		return target.head_forward()
-	return Vector3(0, 0, -1)
-
-
 func _view_offset() -> Vector3:
-	if view_mode == HEAD_MODE:
-		var back := -_head_fwd()
-		return _apply_orbit(back * HEAD_BACK + Vector3(0.0, HEAD_UP, 0.0))
 	if view_mode == 0:
 		return _apply_orbit(OFFSET)
 	var a := deg_to_rad(CHASE_CLOCK_DEG[view_mode - 1])
@@ -137,8 +114,6 @@ func _view_offset() -> Vector3:
 
 
 func _view_look() -> Vector3:
-	if view_mode == HEAD_MODE:
-		return _head_fwd() * HEAD_LOOK_AHEAD + Vector3(0.0, HEAD_LOOK_H, 0.0)
 	if view_mode == 0:
 		return LOOK_AHEAD
 	return Vector3(0.0, CHASE_LOOK_H, 0.0)
@@ -182,26 +157,6 @@ func _process(delta: float) -> void:
 	if target == null or not _initialized:
 		return
 	var tp := target.global_position
-	# W10: auto HEAD view while an enemy hunts nearby; release 2.5s after the
-	# coast is clear. Headless harnesses keep their fixed framing.
-	if DisplayServer.get_name() != "headless":
-		var near := false
-		for e in get_tree().get_nodes_in_group("enemy"):
-			if is_instance_valid(e) and e.global_position.distance_to(tp) < HEAD_CHASE_R:
-				near = true
-				break
-		if near:
-			_chase_timer = 0.0
-			if view_mode != HEAD_MODE:
-				_auto_saved_mode = view_mode
-				view_mode = HEAD_MODE
-				snap()
-		elif view_mode == HEAD_MODE:
-			_chase_timer += delta
-			if _chase_timer >= HEAD_RELEASE_S:
-				view_mode = _auto_saved_mode
-				_chase_timer = 0.0
-				snap()
 	var desired := _occlude(tp + _view_offset(), tp)
 	var k := 1.0 - exp(-delta * FOLLOW_K)
 	global_position = global_position.lerp(desired, k)

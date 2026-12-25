@@ -46,7 +46,7 @@ var _weapon_button: Button
 var _atk_button: Button
 var _atk_held := false
 
-const CAM_MODE_NAMES := ["TOP", "6H", "5H", "7H", "HEAD"]
+const CAM_MODE_NAMES := ["TOP", "6H", "5H", "7H"]
 const Weapons = preload("res://Weapons.gd")
 var _pause_panel: ColorRect
 var _flash: ColorRect
