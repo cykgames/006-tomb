@@ -8,7 +8,7 @@ var trauma := 0.0
 var _look := Vector3.ZERO
 var _initialized := false
 
-const OFFSET := Vector3(2.4, 8.0, 1.3)
+const OFFSET := Vector3(3.0, 10.5, 1.6)
 const LOOK_AHEAD := Vector3(0, 0.5, -1.03)
 const FOLLOW_K := 5.0
 
@@ -26,7 +26,7 @@ static func _default_view_mode() -> int:
 	return 0 if DisplayServer.get_name() == "headless" else 1
 
 const CHASE_PITCH_DEG := 30.0
-const CHASE_DIST := 6.0      # horizontal distance from the player
+const CHASE_DIST := 10.0     # horizontal distance from the player (was 6.0: player filled the screen)
 const CHASE_LOOK_H := 0.9    # aim at chest/head height
 # Clock angles clockwise from 12 o'clock; the player faces -Z (12 o'clock).
 const CHASE_CLOCK_DEG := [180.0, 150.0, 210.0]  # modes 1,2,3 = 6,5,7
